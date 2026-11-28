@@ -1,10 +1,21 @@
 {
   "product": "audio-mixer",
-  "version": "1.27.0.0",
+  "version": "1.27.1.0",
   "channel": "stable",
   "released": "2026-11-28",
   "notes": [],
   "features": [
+    {
+      "version": "1.27.1.0",
+      "date": "2026-11-28",
+      "title": "1.27.1.0: the mixer fits small screens, YouTube as a live input",
+      "items": [
+        "FIXED · MIXER on a 1366 x 768 or 1280 x 720 screen: the strips scroll instead of being cut off at the bottom, the monitor desk is a fixed column that folds away on narrow windows (MONITOR opens it), and the window never sizes itself from a page or opens larger than the screen",
+        "NEW · YOUTUBE as a live input: one click opens the official youtube.com page in your browser and puts that browser's sound on a strip through APP SOUND, with a YOUTUBE badge and the video title; live only, the recorder refuses while it is in the mix; nothing is downloaded",
+        "NEW · STREAM & MEDIA: a YOUTUBE panel (link or search, now playing, play / pause / next through the system media keys, the player channel's fader)",
+        "NEW · PHONE MIXER: YOUTUBE and YOUTUBE (WEB PANEL) as player strip sources, and a YOUTUBE tile in the STUDIO web panel"
+      ]
+    },
     {
       "version": "1.27.0.0",
       "date": "2026-11-28",
@@ -300,10 +311,10 @@
   ],
   "files": {
     "win-x64-exe": {
-      "name": "AmF-X1-1.27.0.0-setup.exe",
-      "url": "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/windows/AmF-X1-1.27.0.0-setup.exe",
-      "size": 21043893,
-      "sha256": "4e961445fe920f95cb4d632030ab7edded99ef6d4c8e782c27913b731f6294df"
+      "name": "AmF-X1-1.27.1.0-setup.exe",
+      "url": "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/windows/AmF-X1-1.27.1.0-setup.exe",
+      "size": 21057433,
+      "sha256": "ffd6a56930a17e1338a148ec1352121dd3171aa3560692f57d77074edca8e696"
     }
   },
   "plugins": [],

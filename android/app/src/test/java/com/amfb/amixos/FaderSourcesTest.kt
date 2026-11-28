@@ -35,7 +35,10 @@ class FaderSourcesTest {
         val b = FaderSources.bound(p, 2); assertEquals(FaderSources.Kind.USB, b.kind); assertEquals(17, b.id); assertEquals("USB/MIC", b.name); assertEquals(96000, b.rate)
         assertEquals(null, FaderSources.decode("BAD|x")); assertEquals(null, FaderSources.decode("WHAT|1|n|0|0"))
         assertEquals(2, FaderSources.appDeck(102)); assertEquals(-1, FaderSources.appDeck(3))
-        assertEquals(listOf(FaderSources.Kind.DECK, FaderSources.Kind.APP), FaderSources.choices(100, emptyList()).map { it.kind })
+        assertEquals(listOf(FaderSources.Kind.DECK, FaderSources.Kind.APP, FaderSources.Kind.APP, FaderSources.Kind.NONE), FaderSources.choices(100, emptyList()).map { it.kind })
+        val yt = FaderSources.choices(100, emptyList()).filter { FaderSources.isYoutube(it) }; assertEquals(listOf("YOUTUBE", "YOUTUBE (WEB PANEL)"), yt.map { it.name })
+        assertTrue(FaderSources.youtubeBlocked(yt[0], true, -120.0, 5.0)); assertTrue(!FaderSources.youtubeBlocked(yt[0], true, -20.0, 5.0)); assertTrue(!FaderSources.youtubeBlocked(yt[1], true, -120.0, 5.0))
+        assertTrue(FaderSources.choices(0, emptyList()).none { FaderSources.isYoutube(it) })
     }
     @Test fun permissionGates() {
         assertEquals(FaderSources.Gate.OK, FaderSources.gate(FaderSources.Kind.DECK, false, false, 34, true))

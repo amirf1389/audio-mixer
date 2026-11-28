@@ -1309,6 +1309,7 @@ QString Engine::recordFolder() const { const QString d = settings_.value("record
 bool Engine::startRecording() {
   if (!rt_) { recMsg_ = QStringLiteral("Start the engine on CONNECTIONS first."); emit recordChanged(); return false; }
   if (recorder_.recording()) return true;
+  if (!liveOnly_.isEmpty()) { recMsg_ = QStringLiteral("%1 is in the mix through APP SOUND: it is live only and is not recorded. Release it first; live listening and metering stay on.").arg(liveOnly_); emit recordChanged(); return false; }
   if (am::streaming::isStreamingApp(appSourceName().toStdString())) { recMsg_ = QStringLiteral("APP SOUND is a streaming app (%1): its sound is not recorded. Live listening and metering stay on.").arg(appSourceName()); emit recordChanged(); return false; }
   am::rec::Options o; o.folder = recordFolder().toStdString(); o.master = recordMaster(); o.float32 = recordFloat(); o.format = recordFormat(); for (int i = 0; i < kStrips; ++i) if (armed_.test(static_cast<std::size_t>(i))) o.strips.push_back(i);
   std::string err; if (!recorder_.start(o, rt_->sampleRate(), err)) { recMsg_ = QString::fromStdString(err); emit recordChanged(); return false; }

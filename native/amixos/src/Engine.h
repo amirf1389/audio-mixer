@@ -321,7 +321,10 @@ class Engine : public QObject {
   Q_INVOKABLE QVariantList inputCandidates() const;
   QString inputSource() const; bool computerSoundAvailable() const;
   Q_INVOKABLE QVariantList appSources();          // APP SOUND: [{id "loopback:app:<pid>", name, current}] of the programs playing now
-  Q_INVOKABLE QString appSourceName() const;     // the program on the input now ("" when the input is not APP SOUND)
+  Q_INVOKABLE QString appSourceName() const;
+  // LIVE ONLY: a source in the mix that must not be recorded (YOUTUBE through APP SOUND): "" = none. While set the recorder refuses.
+  void setLiveOnlySource(const QString& name) { liveOnly_ = name; }
+  QString liveOnlySource() const { return liveOnly_; }     // the program on the input now ("" when the input is not APP SOUND)
   // the input of the running stream becomes the microphone ("mic") or the computer's sound ("music"); the output stays as it is. Returns
   // the stream that opened as {backend, in, out, rate, frames, inChannels, outChannels} for SETTINGS to remember, or an empty map.
   Q_INVOKABLE QVariantMap setInputSource(const QString& source);
@@ -329,6 +332,7 @@ class Engine : public QObject {
   std::function<bool(const QString& in)> remoteInput;
   std::string currentInputId() const { return rt_ ? curIn_ : std::string(); }   // the device the sound card stream reads now ("" = the default one or none)
   std::function<QString(int input)> appInputName;   // APP CAPTURE (Apps): the name of a program input, e.g. "Spotify L"
+  QString liveOnly_;   // LIVE ONLY source (setLiveOnlySource)
   static int cleanRoute(int input) { return (input >= am::Runtime::kNetInBase && input < am::Runtime::kNetInBase + am::Runtime::kNetInputs) || am::Runtime::isAppInput(input) ? input : std::clamp(input, -1, am::Runtime::kNetInBase - 1); }   // a device input 0 .. 255, a network input, a program input, or -1 (none)
   std::function<bool()> remoteInProcess;   // the network service plays the sound inside this program (phones linked): no working-set trim then
   // SYSTEM OPTIMIZATION (engine/cpp/include/audiomixer/sysopt.hpp): the processor, its core types, an NPU, memory; and the three switches

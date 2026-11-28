@@ -25,6 +25,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Text { text: apps.count + " / 8"; color: apps.count > 0 ? Theme.emerald : Theme.muted; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
             Key { objectName: "appPickerOpen"; label: i18n.t("PICK WITH PICTURES…", i18n.lang); solid: true; onHit: picker.show(panel.strip) }
+            Key { objectName: "appYoutube"; label: i18n.t("▶ YOUTUBE", i18n.lang); hue: "#ff3b3b"; onHit: { apps.youtube(panel.strip, true); panel.refresh() } }
             Key { objectName: "appCaptureRefresh"; label: i18n.t("LOOK AGAIN", i18n.lang); onHit: panel.refresh() } }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7
             text: i18n.t("Each program below can go onto its own strip beside the microphones: a player on one, a browser on another, a call on a third. MONO puts it on the selected strip; STEREO on that strip (left) and the next (right). It is the sound Windows plays for that program only; a protected stream may stay silent. Up to 8 programs.", i18n.lang) }

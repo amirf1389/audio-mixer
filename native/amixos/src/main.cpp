@@ -222,6 +222,7 @@ int main(int argc, char* argv[]) {
   if (!lang.isEmpty()) i18n.setLang(lang);   // --lang fa: start in that language (also for --shots)
   AppWindows appWindows;   // PROGRAM PICTURES for the app picker and the live program view (before the interface: it outlives it)
   Apps apps(&engine);   // before the interface, so it outlives it: every strip reads it (a page must never see it gone at exit)
+  apps.titleOf = [&appWindows](quint32 pid) { return appWindows.titleOf(pid); };   // YOUTUBE: the video title from the window title
   // AUTO-SAVE JOURNAL: the last run died (its marker is still there): the mixer, routing, scenes and settings back from the last good save
   const bool anyTestRun = smoke || bench || !shots.isEmpty() || !film.isEmpty() || !bigShots.isEmpty();
   if (anyTestRun) settings.journal()->setEnabled(qEnvironmentVariableIsSet("AMIX_JOURNAL_TEST")); else if (settings.journalCrashed()) settings.restoreJournal();
@@ -1061,6 +1062,19 @@ int main(int argc, char* argv[]) {
         std::printf("amixos --smoke: APP CAPTURE programs listed %d, two on strips %d, heard %d (CH 5 %.1f, CH 6 %.1f, CH 7 %.1f dBFS), named %d, panned %d, AUTO -INF keeps them %d, refused without Windows %d, bad picks %d, slot stays %d / freed %d, released %d, waits for its program %d / %d\n",
                     listed, routed, heard, l4, l5, l6, named, panned, kept, refused, bad, stays, freed, released, waits, still);
         if (!(listed && routed && heard && named && panned && kept && refused && bad && stays && freed && released && waits && still)) { std::fprintf(stderr, "amixos --smoke: APP CAPTURE failed\n"); return 97; } }
+        { // YOUTUBE (live only): links and searches go to youtube.com only, window titles give the video title, browsers are recognised; the one-click
+          // preset with no browser playing opens youtube.com (dry: nothing is opened in a test) and the strip waits; while it waits or plays the
+          // recorder refuses (the streaming guard), and releasing it lets the recorder work again
+          const bool urls = Apps::youtubeUrl("https://youtu.be/abc") == "https://youtu.be/abc" && Apps::youtubeUrl("www.youtube.com/watch?v=x").startsWith("https://www.youtube.com/watch")
+            && Apps::youtubeUrl("https://www.youtube-nocookie.com/embed/x").contains("nocookie") && Apps::youtubeUrl("https://evil.example/x").isEmpty() && Apps::youtubeUrl("lofi beats") == "https://www.youtube.com/results?search_query=lofi%20beats" && Apps::youtubeUrl("") == "https://www.youtube.com/";
+          const bool titles = Apps::videoTitle("(3) Night Drive - YouTube - Google Chrome") == "Night Drive" && Apps::videoTitle("Song – YouTube Music") == "Song" && Apps::videoTitle("Inbox - Gmail").isEmpty();
+          const bool browsers = Apps::isBrowser("chrome.exe") && Apps::isBrowser("msedge") && Apps::isBrowser("Firefox") && Apps::isBrowser("YouTube") && !Apps::isBrowser("Spotify") && !Apps::isBrowser("obs64.exe");
+          apps.testMode = true; apps.testPrograms.clear(); apps.lastUrl.clear(); const QVariantMap y = apps.youtube(3, false);
+          const bool opened = y["ok"].toBool() && y["opened"].toBool() && apps.lastUrl == "https://www.youtube.com/" && apps.isYoutubeStrip(3) && engine.liveOnlySource() == "YouTube";
+          const bool wasRec = engine.recording(); const bool refusedRec = wasRec || (!engine.startRecording() && engine.recordMessage().contains("not recorded"));
+          apps.youtubeStop(); const bool freedRec = engine.liveOnlySource().isEmpty() && !apps.isYoutubeStrip(3); apps.testMode = false;
+          std::printf("amixos --smoke: YOUTUBE links %d, titles %d, browsers %d, preset opens youtube.com and waits %d, recorder refuses while it is in the mix %d, released %d\n", urls, titles, browsers, opened, refusedRec, freedRec);
+          if (!urls || !titles || !browsers || !opened || !refusedRec || !freedRec) { std::fprintf(stderr, "amixos --smoke: YOUTUBE failed\n"); return 299; } }
       // AUTO INPUT: OFF closes the input (nothing captured), ON opens it again; "no input" never means COMPUTER SOUND behind the user's back
       const bool keepAuto = engine.micAtStart();
       engine.setAutoInput(false); const int offIn = engine.deviceInputs(); const bool offRun = engine.running(); const QString offSrc = engine.inputSource();
@@ -1435,6 +1449,35 @@ int main(int argc, char* argv[]) {
         for (int i = 0; i < 110; ++i) engine.setArmed(i, false); for (int i : was) engine.setArmed(i, true);
         std::printf("amixos --smoke: ZOOM in 120 %% %d, floor 50 %% %d, ceiling 200 %% %d, actual size %d; MULTITRACK armed %d of 110 asked (said %d)\n", in, floor, ceil, back, armed, said);
         if (!in || !floor || !ceil || !back || armed != 100 || !said) { std::fprintf(stderr, "amixos --smoke: ZOOM / MULTITRACK failed\n"); return 110; } }
+      { // MIXER FIT: every mixer view (CH 1-16, ALL, AUX, BUSES, DCA, the ASSIGN page) at 1366x768, 1280x720 and 1920x1080: the window keeps its
+        // size (no page makes the window grow itself), its minimum size stays inside the screen, and no visible item outside a scrolling or
+        // clipping parent is wider than the window (the strips scroll; the bank column, the monitor desk and the top bar chips stay fixed)
+        auto* win = qobject_cast<QQuickWindow*>(qml.rootObjects().first()); const QString was = win->property("current").toString(); const QSize keep = win->size();
+        auto settleF = [](int ms) { QElapsedTimer t; t.start(); while (t.elapsed() < ms) QCoreApplication::processEvents(QEventLoop::AllEvents, 10); };
+        int grew = 0, wide = 0, cut = 0; QString firstBad; const QSize scr = win->screen() ? win->screen()->availableGeometry().size() : QSize(1920, 1040);
+        const bool minOk = win->minimumWidth() <= std::max(scr.width(), 640) && win->minimumHeight() <= std::max(scr.height(), 400) && win->minimumWidth() <= 1280 && win->minimumHeight() <= 720;
+        for (const QSize sz : {QSize(1366, 768), QSize(1280, 720), QSize(1920, 1080)}) { win->resize(sz); win->setProperty("current", "mixer"); settleF(500);
+          QObject* mp = nullptr; for (QObject* o : win->findChildren<QObject*>("mixerPage")) if (o->property("visible").toBool()) mp = o;
+          for (const QString& v : {QStringLiteral("ch1"), QStringLiteral("allch"), QStringLiteral("all"), QStringLiteral("aux"), QStringLiteral("bus"), QStringLiteral("dca"), QStringLiteral("assign"), QStringLiteral("ch1")}) {
+            if (v == "bus" || v == "dca" || v == "assign") win->setProperty("current", v == "bus" ? "bus" : v == "dca" ? "dca" : "assign"); else { win->setProperty("current", "mixer"); settleF(80); if (mp) QMetaObject::invokeMethod(mp, "pickLayer", Q_ARG(QVariant, v)); }
+            settleF(350);
+            if (win->size() != sz) { ++grew; if (firstBad.isEmpty()) firstBad = QStringLiteral("%1x%2 %3: window became %4x%5").arg(sz.width()).arg(sz.height()).arg(v).arg(win->width()).arg(win->height()); win->resize(sz); settleF(100); }
+            if (qEnvironmentVariableIsSet("AMIX_FIT_TRACE") && mp) { auto* pi = qobject_cast<QQuickItem*>(mp); QQuickItem* zr = win->findChild<QQuickItem*>("zoomRoot");
+              std::printf("FIT %dx%d %s: window %dx%d min %dx%d, page %.0fx%.0f implicit %.0fx%.0f, zoomRoot implicit %.0fx%.0f, content implicit %.0fx%.0f\n", sz.width(), sz.height(), qPrintable(v), win->width(), win->height(), win->minimumWidth(), win->minimumHeight(), pi->width(), pi->height(), pi->implicitWidth(), pi->implicitHeight(), zr ? zr->implicitWidth() : -1., zr ? zr->implicitHeight() : -1., win->contentItem()->implicitWidth(), win->contentItem()->implicitHeight());
+              for (QQuickItem* c : pi->childItems()) std::printf("   child %s %s %.0fx%.0f implicit %.0fx%.0f\n", c->metaObject()->className(), qPrintable(c->objectName()), c->width(), c->height(), c->implicitWidth(), c->implicitHeight()); }
+            std::function<void(QQuickItem*)> walk = [&](QQuickItem* it) { if (!it->isVisible() || it->opacity() <= 0.01) return;
+              if (it->width() > win->width() + 2) { ++wide; if (firstBad.isEmpty()) { QString n; for (QQuickItem* p = it; p && n.isEmpty(); p = p->parentItem()) n = p->objectName(); firstBad = QStringLiteral("%1x%2 %3: %4 [%5] %6 px wide").arg(sz.width()).arg(sz.height()).arg(v, n, QString::fromLatin1(it->metaObject()->className())).arg(qRound(it->width())); } }
+              if (it->clip() || it->inherits("QQuickFlickable")) return; for (QQuickItem* ch : it->childItems()) walk(ch); };
+            walk(win->contentItem());
+            // CUT OFF: a strip's fader must lie inside its own strip (a strip taller than the room scrolls, it is never cut at the bottom)
+            QList<QQuickItem*> faders; std::function<void(QQuickItem*)> collectF = [&](QQuickItem* it) { if (it->objectName() == QLatin1String("stripFader")) faders << it; for (QQuickItem* c : it->childItems()) collectF(c); }; collectF(win->contentItem());   // Repeater items: in the item tree only
+            for (QQuickItem* f : faders) { if (!f->isVisible() || !f->isEnabled()) continue; QQuickItem* strip = f->parentItem(); while (strip && !strip->clip()) strip = strip->parentItem();
+              if (!strip || strip->width() <= 0) continue; const QRectF fr = f->mapRectToScene(QRectF(0, 0, f->width(), f->height())), sr = strip->mapRectToScene(QRectF(0, 0, strip->width(), strip->height()));
+              if (qEnvironmentVariableIsSet("AMIX_FIT_TRACE")) { std::printf("FADER %s %dx%d f %.0f@%.0f strip %.0f@%.0f;", qPrintable(v), sz.width(), sz.height(), f->height(), fr.top(), strip->height(), sr.top()); for (QQuickItem* p = f; p && p != strip; p = p->parentItem()) std::printf(" %s %.0f/%.0f", p->metaObject()->className(), p->height(), p->implicitHeight()); std::printf("\n"); }
+              if (fr.bottom() > sr.bottom() + 2 || f->height() < 100) { ++cut; if (firstBad.isEmpty()) firstBad = QStringLiteral("%1x%2 %3: a strip fader %4 px high, %5 px cut off").arg(sz.width()).arg(sz.height()).arg(v).arg(qRound(f->height())).arg(qRound(std::max(0.0, fr.bottom() - sr.bottom()))); } } } }
+        win->resize(keep); win->setProperty("current", was); settleF(200);
+        std::printf("amixos --smoke: MIXER FIT 8 views x 3 sizes: window grew %d, items wider than the window %d, strip faders cut off %d, minimum %dx%d inside the screen %d%s%s\n", grew, wide, cut, win->minimumWidth(), win->minimumHeight(), minOk, firstBad.isEmpty() ? "" : "; first: ", qPrintable(firstBad));
+        if (grew || wide || cut || !minOk) { std::fprintf(stderr, "amixos --smoke: MIXER FIT failed\n"); return 298; } }
       { // MASTER MUTE comes back to where the fader was; LIMIT CHANNELS switches every channel limiter; AUTO -INF pulls down the strips without an input
         { engine.setMonitorSync(true); engine.setMaster(0); const double m0 = engine.monitor()["db"].toDouble(); engine.setMaster(-6);
           const bool follow = std::fabs(engine.monitor()["db"].toDouble() - (m0 - 6)) < 1e-9; engine.setMonitor(engine.monitor()["source"].toInt(), m0 - 6 + 3, false, false, false);
@@ -2467,7 +2510,11 @@ int main(int argc, char* argv[]) {
         std::function<QQuickItem*(QQuickItem*, const QString&)> find = [&](QQuickItem* it, const QString& n) -> QQuickItem* { if (!it) return nullptr; if (it->objectName() == n) return it; for (QQuickItem* c : it->childItems()) if (QQuickItem* f = find(c, n)) return f; return nullptr; };
         QQuickItem* root = dw->contentItem();
         // real clicks on LOUDER, then BACK (the level before that press)
-        auto click = [&](QQuickItem* it) { if (!it) return; const QPointF c = it->mapToScene(QPointF(it->width() / 2, it->height() / 2));
+        auto click = [&](QQuickItem* it) { if (!it) return;
+          for (QQuickItem* f = it->parentItem(); f; f = f->parentItem()) if (f->inherits("QQuickFlickable")) {   // a short window scrolls the strips: brought into view first, as a user would
+            if (auto* ci = qobject_cast<QQuickItem*>(f->property("contentItem").value<QObject*>())) { const QPointF at = it->mapToItem(ci, QPointF(0, it->height() / 2)); const double maxY = std::max(0.0, f->property("contentHeight").toDouble() - f->height());
+              f->setProperty("contentY", std::clamp(at.y() - f->height() / 2, 0.0, maxY)); QCoreApplication::processEvents(); } break; }
+          const QPointF c = it->mapToScene(QPointF(it->width() / 2, it->height() / 2));
           QMouseEvent pr(QEvent::MouseButtonPress, c, dw->mapToGlobal(c.toPoint()), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier); QCoreApplication::sendEvent(dw, &pr);
           QMouseEvent rl(QEvent::MouseButtonRelease, c, dw->mapToGlobal(c.toPoint()), Qt::LeftButton, Qt::NoButton, Qt::NoModifier); QCoreApplication::sendEvent(dw, &rl);
           QElapsedTimer t; t.start(); while (t.elapsed() < 900) QCoreApplication::processEvents(QEventLoop::AllEvents, 20); };
