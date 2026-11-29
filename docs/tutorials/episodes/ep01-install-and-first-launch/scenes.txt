@@ -1,0 +1,10 @@
+#title Install and first launch
+boot-splash|-|Install AmF X1 with the setup program for your system, then start the console. This boot screen appears while the audio engine starts.
+setup-1|-|On the first launch the Factory Setup wizard welcomes you. It walks through seven short steps.
+setup-1|300,330,740,290|Step one is the language. Pick one of more than eighty languages. You can change it later in Settings.
+setup-1|1020,690,120,40|Press Next to continue through the wizard.
+setup-2|-|Next, read the terms and licences and tick the box. The following steps ask about your sound card, inputs and outputs; the suggested defaults are fine.
+setup-7|-|On the last step, finish the wizard. The console then opens on the Home page.
+home|230,390,320,90|Home is your starting point. Connect a sound card first, then open the mixer.
+home|530,10,100,30|The engine badge at the top shows that the audio engine is running.
+home|0,60,80,780|The left sidebar takes you to every page. In episode two we take the full tour.
