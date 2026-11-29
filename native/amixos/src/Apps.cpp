@@ -66,7 +66,7 @@ QVariantList Apps::captures() const {
   for (int k = 0; k < Capture::kSlots; ++k) {
     const Capture::Info i = cap_ ? cap_->info(k) : Capture::Info(); if (!i.used && waiting_[k].isEmpty()) continue;
     QVariantList strips; for (int s = 0; s < routes.size(); ++s) if (slotOfInput(routes[s].toInt()) == k) strips << s;
-    QVariantMap m; m["slot"] = k; m["strips"] = strips;
+    QVariantMap m; m["slot"] = k; m["strips"] = strips; m["youtube"] = k == ytSlot_; m["title"] = k == ytSlot_ ? ytTitle_ : QString();
     m["device"] = i.used ? i.isDevice : !waitingDev_[k].isEmpty();
     if (i.used) { m["name"] = QString::fromStdString(i.label); m["pid"] = static_cast<qulonglong>(i.pid); m["state"] = QString::fromStdString(i.state); m["test"] = i.test; m["gaps"] = static_cast<qulonglong>(i.gaps);
       m["peakDb"] = i.peak > 1e-6 ? 20.0 * std::log10(i.peak) : -120.0;
@@ -154,17 +154,73 @@ QVariantMap Apps::captureTest(const QString& name, double hz, int strip, bool st
   std::string err; const int slot = cap().openTest(name.toStdString(), hz, engine_->runtime()->sampleRate(), err);
   return finish(slot, name, strip, stereo, err);
 }
+// ---- YOUTUBE (live only, through APP SOUND)
+bool Apps::isBrowser(const QString& processName) {
+  QString n = processName.toLower(); n.remove(QRegularExpression(QStringLiteral("\\.exe$"))); n.remove(QRegularExpression(QStringLiteral("\\s*\\(.*\\)$"))); n = n.trimmed();
+  static const QStringList b{"chrome", "google chrome", "msedge", "microsoft edge", "firefox", "brave", "opera", "opera gx", "vivaldi", "chromium", "arc", "youtube", "youtube music", "safari"};
+  return b.contains(n);
+}
+QString Apps::videoTitle(const QString& windowTitle) {
+  QString t = windowTitle.trimmed(); const int at = t.lastIndexOf(QRegularExpression(QStringLiteral("\\s[-–—]\\sYouTube(\\sMusic)?(\\s|$)")));
+  if (at < 0) return t.compare(QLatin1String("YouTube"), Qt::CaseInsensitive) == 0 ? QStringLiteral("YouTube") : QString();
+  t = t.left(at).trimmed(); t.remove(QRegularExpression(QStringLiteral("^\\(\\d+\\)\\s*")));   // "(3) Song" -> "Song" (the notification count)
+  return t.isEmpty() ? QStringLiteral("YouTube") : t;
+}
+QString Apps::youtubeUrl(const QString& linkOrSearch) {
+  const QString q = linkOrSearch.trimmed(); if (q.isEmpty()) return QStringLiteral("https://www.youtube.com/");
+  const QUrl u = QUrl::fromUserInput(q);
+  if (q.contains(QLatin1Char('.')) && !q.contains(QLatin1Char(' ')) && u.isValid() && !u.host().isEmpty()) {
+    const QString h = u.host().toLower();
+    for (const char* ok : {"youtube.com", "youtu.be", "youtube-nocookie.com"}) { const QString o = QString::fromLatin1(ok);
+      if (h == o || h.endsWith(QLatin1Char('.') + o)) { QUrl s = u; s.setScheme(QStringLiteral("https")); return s.toString(); } }
+    return {};   // another site: not opened from here
+  }
+  return QStringLiteral("https://www.youtube.com/results?search_query=") + QString::fromLatin1(QUrl::toPercentEncoding(q));
+}
+QString Apps::openYoutube(const QString& linkOrSearch) {
+  const QString url = youtubeUrl(linkOrSearch); if (url.isEmpty()) { note_ = QStringLiteral("That is not a YouTube link."); emit changed(); return {}; }
+  lastUrl = url; if (!testMode) QDesktopServices::openUrl(QUrl(url)); return url;
+}
+void Apps::youtubeStop() { const int k = ytSlot_; ytWaitStrip_ = -1; ytSlot_ = -1; if (k >= 0) release(k); ytTitle_.clear(); pushLiveOnly(); emit changed(); }
+QVariantList Apps::youtubeStrips() const { QVariantList l; if (ytSlot_ >= 0) { const QVariantList routes = engine_->inputRoutes(); for (int s = 0; s < routes.size(); ++s) if (slotOfInput(routes[s].toInt()) == ytSlot_) l << s; } if (l.isEmpty() && ytWaitStrip_ >= 0) l << ytWaitStrip_; return l; }
+bool Apps::isYoutubeStrip(int strip) const { return youtubeStrips().contains(strip); }
+QString Apps::youtubeTitle() const { return ytTitle_; }
+void Apps::pushLiveOnly() { engine_->setLiveOnlySource(ytSlot_ >= 0 || ytWaitStrip_ >= 0 ? QStringLiteral("YouTube") : QString()); }
+// the browser / YouTube app that shows YouTube now (or, with none, any browser that plays): put on the waiting strip; the title kept fresh
+void Apps::youtubeLook() {
+  if (ytWaitStrip_ < 0 && ytSlot_ < 0) return;
+  QVariantMap best; QString bestTitle;
+  for (const QVariant& v : programs()) { const QVariantMap p = v.toMap(); if (!isBrowser(p["name"].toString())) continue;
+    const QString t = titleOf ? videoTitle(titleOf(p["pid"].toUInt())) : QString();
+    if (!t.isEmpty() && bestTitle.isEmpty()) { best = p; bestTitle = t; } else if (best.isEmpty()) best = p; }
+  if (ytSlot_ >= 0) { if (!bestTitle.isEmpty() && bestTitle != ytTitle_) { ytTitle_ = bestTitle; emit changed(); } return; }
+  if (best.isEmpty()) return;
+  const int strip = ytWaitStrip_; const bool stereo = ytWaitStereo_;
+  const QVariantMap r = capture(best["id"].toString(), best["name"].toString(), strip, stereo);
+  if (r["ok"].toBool()) { ytWaitStrip_ = -1; ytSlot_ = r["slot"].toInt(); ytTitle_ = bestTitle.isEmpty() ? QStringLiteral("YouTube") : bestTitle; note_ = QStringLiteral("YOUTUBE (%1) is on CH %2, live only: it is not recorded.").arg(ytTitle_).arg(strip + 1); }
+  pushLiveOnly(); emit changed();
+}
+QVariantMap Apps::youtube(int strip, bool stereo) {
+  if (strip < 0 || strip >= engine_->strips()) { note_ = QStringLiteral("Pick a strip first."); emit changed(); return QVariantMap{{"ok", false}, {"message", note_}}; }
+  if (ytSlot_ >= 0) youtubeStop();
+  ytWaitStrip_ = strip; ytWaitStereo_ = stereo; youtubeLook();
+  if (ytSlot_ >= 0) return QVariantMap{{"ok", true}, {"opened", false}, {"waiting", false}, {"title", ytTitle_}, {"message", note_}};
+  const QString url = openYoutube(QString()); pushLiveOnly();
+  note_ = QStringLiteral("YouTube opened in your browser (%1): CH %2 takes its sound as soon as it plays. Live only, not recorded.").arg(url).arg(strip + 1); emit changed();
+  return QVariantMap{{"ok", true}, {"opened", true}, {"waiting", true}, {"title", QString()}, {"message", note_}};
+}
 void Apps::release(int slot) {
   if (slot < 0 || slot >= Capture::kSlots) return;
   placing_ = true; const QVariantList routes = engine_->inputRoutes();
   for (int s = 0; s < routes.size(); ++s) if (slotOfInput(routes[s].toInt()) == slot) engine_->setInputRoute(s, -1);
-  placing_ = false; waiting_[slot].clear(); waitingDev_[slot].clear(); if (cap_) cap_->close(slot); save(); emit changed();
+  placing_ = false; waiting_[slot].clear(); waitingDev_[slot].clear(); if (cap_) cap_->close(slot); if (slot == ytSlot_) { ytSlot_ = -1; ytTitle_.clear(); pushLiveOnly(); } save(); emit changed();
 }
 // a slot no strip listens to is given back
 void Apps::prune() {
   bool heard[Capture::kSlots] = {}; const QVariantList routes = engine_->inputRoutes();
   for (const QVariant& r : routes) { const int k = slotOfInput(r.toInt()); if (k >= 0) heard[k] = true; }
   bool any = false;
+  if (ytSlot_ >= 0 && !heard[ytSlot_]) { ytSlot_ = -1; ytTitle_.clear(); pushLiveOnly(); }
   for (int k = 0; k < Capture::kSlots; ++k) { if (heard[k]) continue; if (cap_ && cap_->info(k).used) { cap_->close(k); any = true; } if (!waiting_[k].isEmpty()) { waiting_[k].clear(); waitingDev_[k].clear(); any = true; } }
   if (any) save();
 }
@@ -209,6 +265,7 @@ void Apps::poll() {
   if (autoLive() && ++procTick_ >= 5 && !procLooking_) { procTick_ = 0;   // every 5 seconds, on a thread of its own
     if (processesNow) checkStreamApps(processesNow());
     else { procLooking_ = true; QPointer<Apps> self(this); std::thread([self] { const QStringList names = runningProgramNames(); QMetaObject::invokeMethod(qApp, [self, names] { if (self) { self->procLooking_ = false; self->checkStreamApps(names); } }, Qt::QueuedConnection); }).detach(); } }
+  if ((ytWaitStrip_ >= 0 || ytSlot_ >= 0) && ++ytTick_ >= 2) { ytTick_ = 0; youtubeLook(); }   // the YouTube strip: bound when the browser plays, the title kept fresh
   bool wait = false; QString sig;
   for (int k = 0; k < Capture::kSlots; ++k) {
     if (cap_) { const Capture::Info i = cap_->info(k);

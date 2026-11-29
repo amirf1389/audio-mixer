@@ -48,8 +48,18 @@ object FaderSources {
 
     /** the sources a strip may take: an input strip the input devices, a player strip its deck or the apps */
     fun choices(channel: Int, inputs: List<Source>): List<Source> =
-        if (channel >= 100) listOf(Source(Kind.DECK, channel - 100, "PLAYER " + ('A' + (channel - 100))), Source(Kind.APP, 0, "OTHER APPS"))
+        if (channel >= 100) listOf(Source(Kind.DECK, channel - 100, "PLAYER " + ('A' + (channel - 100))), Source(Kind.APP, 0, "OTHER APPS"), Source(Kind.APP, YOUTUBE_APP, "YOUTUBE"), Source(Kind.NONE, YOUTUBE_WEB, "YOUTUBE (WEB PANEL)"))
         else listOf(Source(Kind.MIC, 0, "PHONE'S CHOICE")) + inputs
+
+    /** YOUTUBE on a player strip, live only: [YOUTUBE_APP] takes the YouTube app's sound through the same other-app playback capture
+     *  (Android 10+, heard only when the app allows capture, which YouTube usually does not); [YOUTUBE_WEB] opens youtube.com in the
+     *  STUDIO web panel instead (its BROWSER fader sets the page's volume). Nothing is downloaded or recorded. */
+    const val YOUTUBE_APP = 1
+    const val YOUTUBE_WEB = 2
+    const val YOUTUBE_URL = "https://www.youtube.com/"
+    fun isYoutube(s: Source) = (s.kind == Kind.APP && s.id == YOUTUBE_APP) || (s.kind == Kind.NONE && s.id == YOUTUBE_WEB)
+    /** the YouTube capture stayed silent while the app played: capture is not allowed, the web panel is suggested */
+    fun youtubeBlocked(s: Source, capturing: Boolean, levelDb: Double, playingSeconds: Double) = s.kind == Kind.APP && s.id == YOUTUBE_APP && capturing && levelDb <= -90.0 && playingSeconds >= 4.0
 
     // ---- the binding, kept per channel ("src<channel>" = "KIND|id|name|rate|channels")
     fun key(channel: Int) = "src$channel"

@@ -10,10 +10,16 @@ ApplicationWindow {
     // shown by main.cpp once it is built and placed (centred on the work area of its screen, or where it was last, kept on a
     // connected screen): it never shows an empty white frame first, nor opens wherever Windows cascades a new window
     visible: false
+    // the designed size, never more than the screen's work area (a 1366 x 768 laptop): the window never sizes itself from a page's
+    // content, and its minimum stays inside the screen as well
+    readonly property bool realScreen: Qt.platform.pluginName !== "offscreen" && Screen.desktopAvailableWidth > 0 && Screen.desktopAvailableHeight > 0   // the checks draw offscreen at the designed size
     width: 1380
     height: 860
     minimumWidth: 720
     minimumHeight: 480
+    // set ONCE, when the window is made (a binding to the screen would resize the window by itself later, which is the bug this stops)
+    function fitScreen() { if (!realScreen) return; const aw = Screen.desktopAvailableWidth, ah = Screen.desktopAvailableHeight
+        minimumWidth = Math.min(720, aw); minimumHeight = Math.min(480, ah); width = Math.min(width, aw); height = Math.min(height, ah) }
     title: Theme.product + " " + appVersion + " · " + Theme.vendor + " · build " + buildStamp
     property bool forceSetup: false   // the smoke / shots show the wizard on demand
     // THE FACTORY SETUP LOCKS THE CONSOLE: while it is up, nothing under it takes a click, a wheel or a keyboard shortcut
@@ -33,7 +39,7 @@ ApplicationWindow {
     function uiActivity() { if (Qt.platform.pluginName === "offscreen") return; engine.setUiActivity(visibility === Window.Minimized || visibility === Window.Hidden || !visible ? 0 : active ? 2 : 1) }
     onActiveChanged: uiActivity()
     onVisibilityChanged: uiActivity()
-    Component.onCompleted: { if (current === "") current = settings.startPage; touchPage(current); if (current === "mixer") mixerEver = true; if (settings.journalNote !== "") Qt.callLater(function () { say(i18n.t(settings.journalNote, i18n.lang)); settings.clearJournalNote() }) }
+    Component.onCompleted: { fitScreen(); if (current === "") current = settings.startPage; touchPage(current); if (current === "mixer") mixerEver = true; if (settings.journalNote !== "") Qt.callLater(function () { say(i18n.t(settings.journalNote, i18n.lang)); settings.clearJournalNote() }) }
     // MEMORY: a closed page's items are freed, but its JavaScript objects wait for the QML garbage collector, which runs only under
     // allocation pressure, so every page visit used to add ~5 MB that stayed. Collected once the user has settled on a page.
     Timer { id: gcTimer; interval: 1200; onTriggered: gc() }

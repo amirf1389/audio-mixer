@@ -68,7 +68,25 @@ class Apps : public QObject {
   QString streamApp() const { return streamApp_; }
   /** the streaming program a process name belongs to ("" = not one): "TikTok LIVE Studio.exe" -> "TikTok LIVE Studio" */
   Q_INVOKABLE static QString streamAppOf(const QString& processName);
-  std::function<QStringList()> processesNow;                       // tests: the running programs' names; empty = ask the system
+  std::function<QStringList()> processesNow;
+  // YOUTUBE (live only): the sound of the browser or YouTube app window that plays YouTube, through the same per-program capture as
+  // APP SOUND. Nothing is downloaded or recorded, no YouTube API or key: the official youtube.com page opens in the default browser,
+  // the console captures what that program plays, and while a YouTube strip is in the mix the recorder refuses (streaming guard).
+  Q_PROPERTY(QVariantList youtubeStrips READ youtubeStrips NOTIFY changed)   // the strips that listen to a YouTube capture
+  Q_PROPERTY(QString youtubeTitle READ youtubeTitle NOTIFY changed)          // the video title (from the window title), "" = none
+  QVariantList youtubeStrips() const; QString youtubeTitle() const;
+  Q_INVOKABLE bool isYoutubeStrip(int strip) const;
+  /** one click: a running browser / YouTube app whose window shows YouTube (else any browser playing) goes on `strip`; with none, the
+   *  official youtube.com page is opened and the strip waits for it. {ok, opened, waiting, title, message} */
+  Q_INVOKABLE QVariantMap youtube(int strip, bool stereo);
+  /** a YouTube link (youtube.com, youtu.be, youtube-nocookie.com) opened as it is; anything else is a search on youtube.com. The URL opened */
+  Q_INVOKABLE void youtubeStop();                                   // the YouTube strip released (its capture given back), the guard lifted
+  Q_INVOKABLE QString openYoutube(const QString& linkOrSearch);
+  static QString youtubeUrl(const QString& linkOrSearch);           // pure: what openYoutube opens ("" = a link to another site, refused)
+  static bool isBrowser(const QString& processName);                // chrome, msedge, firefox, brave, opera, vivaldi, the YouTube app
+  static QString videoTitle(const QString& windowTitle);            // "Song - YouTube - Google Chrome" -> "Song"; "" = not a YouTube window
+  std::function<QString(quint32 pid)> titleOf;                      // the window title of a program (main.cpp: AppWindows)
+  QString lastUrl;                                                  // tests: the page that would have been opened                       // tests: the running programs' names; empty = ask the system
   void checkStreamApps(const QStringList& names);                  // what a look at the process list leads to (tests call it)
  signals:
   void propertiesReady(const QString& id, const QVariantMap& props);   // {ok, channels, rate, bits, levelPct, muted, enhancements: "on" | "off" | "unknown", error}
@@ -80,5 +98,7 @@ class Apps : public QObject {
   QString waiting_[am::app::Capture::kSlots];                      // the program a free slot waits for ("" = none)
   QString waitingDev_[am::app::Capture::kSlots]; int devTick_ = 0;   // ... or the recording device (its endpoint id; the name is in waiting_)
   QString note_; bool looking_ = false, placing_ = false; QString lastSig_;
+  int ytSlot_ = -1, ytWaitStrip_ = -1; bool ytWaitStereo_ = false; QString ytTitle_; int ytTick_ = 0;
+  void youtubeLook(); void pushLiveOnly();
   QString streamApp_; bool streamHandled_ = false, procLooking_ = false; int procTick_ = 0;
 };

@@ -2670,5 +2670,16 @@
 "AUX BUSES",
 "FX BUSES",
 "MAINS · MATRIX",
-"The main mix and the matrix outputs stay out of mute groups, so one group key can never silence the whole show. Use MASTER MUTE on the mixer."
+"The main mix and the matrix outputs stay out of mute groups, so one group key can never silence the whole show. Use MASTER MUTE on the mixer.",
+"YOUTUBE",
+"live only: not recorded",
+"▶ YOUTUBE (LIVE ONLY)",
+"▶ YOUTUBE",
+"nothing playing",
+"LIVE ON CH ",
+"LIVE ONLY",
+"YouTube link or search",
+"LIVE TO PLAYER",
+"PLAYER CH ",
+"Opens the official youtube.com page in your browser and mixes what that browser plays, live, on the player channel. Nothing is downloaded or recorded: while YouTube is in the mix the recorder refuses."
 ]

@@ -316,6 +316,10 @@ class LocalMixerActivity : FitActivity() {
         val list = FaderSources.choices(ch, if (ch >= 100) emptyList() else inputSources())
         AlertDialog.Builder(this).setTitle(R.string.lm_source).setItems(list.map { FaderSources.icon(it.kind) + "  " + it.name }.toTypedArray()) { _, w ->
             val src = list[w]
+            if (src.kind == FaderSources.Kind.NONE && src.id == FaderSources.YOUTUBE_WEB) {   // YOUTUBE (WEB PANEL): youtube.com in the STUDIO web panel
+                if (ch >= 100 && FaderSources.bound(prefs(), ch).kind == FaderSources.Kind.APP) AppCapture.stop(this)
+                FaderSources.bind(prefs(), ch, src); status.text = getString(R.string.lm_yt_web); openStudioYoutube(); return@setItems }
+            if (src.kind == FaderSources.Kind.APP && src.id == FaderSources.YOUTUBE_APP) ytAskedAt = android.os.SystemClock.elapsedRealtime()
             val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             when (FaderSources.gate(src.kind, mic, false, android.os.Build.VERSION.SDK_INT, Features.isOn(this, if (src.kind == FaderSources.Kind.APP) "streaming" else "phone"))) {
                 FaderSources.Gate.OFF -> status.text = getString(R.string.lm_src_off)
@@ -330,8 +334,13 @@ class LocalMixerActivity : FitActivity() {
                     render() }
             } }.show()
     }
+    private var ytAskedAt = 0L
+    /** the STUDIO section shown with its web panel on youtube.com */
+    private fun openStudioYoutube() { window.decorView.findViewWithTag<View>("sectionBar")?.let { bar -> (0 until (bar as LinearLayout).childCount).map { bar.getChildAt(it) }.firstOrNull { it.contentDescription == "sec_studio" }?.performClick() }
+        window.decorView.findViewWithTag<View>("secStudio")?.let { studio?.openYoutube(it) } }
     private fun infoText(ch: Int, levelDb: Double): String {
         val src = FaderSources.bound(prefs(), ch)
+        if (FaderSources.youtubeBlocked(src, AppCapture.running, AppCapture.levelDb, (android.os.SystemClock.elapsedRealtime() - ytAskedAt) / 1000.0)) return getString(R.string.lm_yt_blocked)
         val title = if (ch >= 100) prefs().getString("deckTitle${ch - 100}", null) else null
         return FaderSources.info(src, title, if (src.kind == FaderSources.Kind.APP) AppCapture.levelDb else levelDb)
     }
@@ -892,7 +901,9 @@ class LocalMixerActivity : FitActivity() {
     // ---- MASTER RECORDER: the master as it is heard, to FLAC 24-bit in the recorder's folder (TOOLS → RECORDER lists it)
     private fun toggleRec() { if (recWriter != null) stopRec() else startRec() }
     private fun startRec() {
-        val e = engine ?: return; if (loop == null) startAudio()
+        val e = engine ?: return
+        if (AppCapture.running && (100 until 100 + DECKS).any { FaderSources.isYoutube(FaderSources.bound(prefs(), it)) }) { status.text = getString(R.string.lm_yt_no_rec); return }   // YOUTUBE is live only
+        if (loop == null) startAudio()
         val dir = java.io.File(getExternalFilesDir(null) ?: filesDir, "recordings").apply { mkdirs() }
         val f = java.io.File(dir, "mix_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US).format(java.util.Date()) + ".flac")
         val rateNow = mixRate().toInt(); val w = runCatching { HiRes.open(f.path, 2, rateNow, "flac24", "tpdf") }.getOrNull()

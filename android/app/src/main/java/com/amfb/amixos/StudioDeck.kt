@@ -56,7 +56,7 @@ object StudioMap {
     }
     /** what the web panel may open: https (and plain http) pages only */
     fun allowed(url: String) = Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(url)
-    val TILES = listOf("VIDEO" to "video ", "SEARCH" to "", "ENCYCLOPEDIA" to "encyclopedia ", "PRIVACY SEARCH" to "")
+    val TILES = listOf("YOUTUBE" to FaderSources.YOUTUBE_URL, "VIDEO" to "video ", "SEARCH" to "", "ENCYCLOPEDIA" to "encyclopedia ", "PRIVACY SEARCH" to "")
     /** the STATUS line: rate · inputs · route · latency (the buffers the stream really has) · underruns · CPU */
     fun status(rate: Int, inputs: Int, usb: Boolean, bufferFrames: Int, burstFrames: Int, xruns: Int, cpuPct: Double): String {
         val ms = if (rate > 0) (bufferFrames + burstFrames) * 1000.0 / rate else 0.0
@@ -103,7 +103,7 @@ class StudioView(private val ctx: Context, private val host: Host) {
         panel.addView(bar)
         val tiles = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         for ((label, prefix) in StudioMap.TILES) tiles.addView(PadButton(ctx, label, ConsoleUi.VIOLET, 11f).apply { contentDescription = "tile_$label"; layoutParams = LinearLayout.LayoutParams(0, px(44f), 1f).apply { setMargins(px(2f), px(4f), px(2f), px(4f)) }
-            setOnClickListener { addr.setText(prefix); addr.setSelection(addr.text.length); addr.requestFocus() } })
+            setOnClickListener { if (prefix.startsWith("https://")) { addr.setText(prefix); wv.loadUrl(prefix) } else { addr.setText(prefix); addr.setSelection(addr.text.length); addr.requestFocus() } } })
         panel.addView(tiles); panel.addView(wv)
         val share = p.getFloat("studioShare", if (land) 0.42f else 0f).toDouble()   // upright the web panel starts folded: drag the handle to open it
         panel.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, share.toFloat().coerceAtLeast(0.0001f)); if (share <= 0.0) panel.visibility = View.GONE
@@ -126,6 +126,8 @@ class StudioView(private val ctx: Context, private val host: Host) {
         root.addView(statusView)
         return root
     }
+    /** YOUTUBE (WEB PANEL): the web panel unfolds on youtube.com (live only, the BROWSER fader is its volume) */
+    fun openYoutube(root: View) { val panel = root.findViewWithTag<View>("studioWeb") ?: return; if (panel.visibility != View.VISIBLE) setShare(panel, 0.42); web?.loadUrl(FaderSources.YOUTUBE_URL) }
     private fun setShare(panel: View, s: Double) {
         if (s <= 0.0) panel.visibility = View.GONE else { panel.visibility = View.VISIBLE; (panel.layoutParams as LinearLayout.LayoutParams).weight = s.toFloat(); panel.requestLayout() }
         val strips = (panel.parent as? LinearLayout)?.findViewWithTag<View>("studioStrips"); (strips?.layoutParams as? LinearLayout.LayoutParams)?.weight = (1 - s).toFloat().coerceAtLeast(0.4f); strips?.requestLayout()

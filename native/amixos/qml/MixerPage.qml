@@ -21,6 +21,14 @@ Item {
     property bool live: true
     Timer { id: liveT; interval: 60; onTriggered: page.live = page.visible }   // the meters follow again just after the re-open frame
     readonly property bool vuMode: settings.vuStyle === "analog"       // bar meters or analogue VU faces on every strip and the master
+    // the least height a strip is drawn at (its keys, VU and a usable fader); a shorter window scrolls the strips
+    readonly property int stripMinH: Math.max(simple ? 600 : 700, stripNeed)
+    property int stripNeed: 0   // the tallest shown strip asks for (its keys and a fader of a usable height); reset when SIMPLE / FULL changes
+    onSimpleChanged: stripNeed = 0
+    // the MONITOR DESK takes a fixed 232 px column; under 1400 px of page width it folds away by itself (MONITOR still opens it)
+    readonly property bool monitorFits: width >= 1400
+    property bool monitorAsked: false
+    readonly property bool monitorShown: monitorPanel && (monitorFits || monitorAsked)
     property bool monitorPanel: settings.monitorPanelDefault   // the control-room section next to the master
     property int rackBank: 0                           // which ten slots of the rack are shown (PRO and up have more than ten)
     property bool rack: settings.rackDefault           // the PLUGIN RACK of the selected channel, under the action bar
@@ -74,7 +82,7 @@ Item {
     function pickLayer(l) {
         bankLayer = l; moving = false; moveFrom = -1
         if (l === "ch1" || l === "ch2" || l === "ch3") { allCh = false; sendView = 0; bank = l === "ch1" ? 0 : l === "ch2" ? 1 : 2 }
-        else if (l === "allch" || l === "all") { sendView = 0; if (big) allCh = true; else { allCh = false; bank = 2 } if (l === "all") { monitorPanel = true } }
+        else if (l === "allch" || l === "all") { sendView = 0; if (big) allCh = true; else { allCh = false; bank = 2 } if (l === "all") { monitorPanel = true; monitorAsked = true } }
         else if (l === "aux") { allCh = false; sendView = 1 }
         else if (l === "bus") go("bus"); else if (l === "main") go("routing"); else if (l === "dca") go("dca")
     }
@@ -302,7 +310,7 @@ Item {
                                         onClicked: { appPop.close(); const m = engine.setInputSource(modelData.id); if (m && m.backend) settings.rememberDevice(m.backend, m.in, m.out, m.rate, m.frames, m.inChannels, m.outChannels) } } } }
                             Text { width: parent.width; text: i18n.t("A service that protects its stream (DRM) may come through silent: Windows does not hand its sound to other programs, and AmF X1 does not work around that.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; wrapMode: Text.Wrap } } } }
                 Rectangle { id: gb84; visible: page.vuMode; implicitWidth: Math.max(86, children[0].implicitWidth + 14); implicitHeight: 20; radius: 7; color: Theme.ov(0.06); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb84.color) } GradientStop { position: 1; color: Theme.btnBottom(gb84.color) } } Text { anchors.centerIn: parent; text: i18n.t("0 VU = ", i18n.lang) + engine.vuRefDb + i18n.t(" dBFS", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8 } MouseArea { anchors.fill: parent; onClicked: engine.vuRefDb = engine.vuRefDb === -18 ? -20 : engine.vuRefDb === -20 ? -14 : -18 } }
-                Rectangle { id: gb85; implicitWidth: Math.max(64, children[0].implicitWidth + 12); implicitHeight: 20; radius: 7; color: page.monitorPanel ? Qt.rgba(0.2, 0.9, 0.5, 0.18) : Theme.ov(0.06); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb85.color) } GradientStop { position: 1; color: Theme.btnBottom(gb85.color) } } border.color: page.monitorPanel ? Theme.emerald : "transparent"; Text { anchors.centerIn: parent; text: i18n.t("MONITOR", i18n.lang); color: page.monitorPanel ? Theme.emerald : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: page.monitorPanel = !page.monitorPanel } }
+                Rectangle { id: gb85; implicitWidth: Math.max(64, children[0].implicitWidth + 12); implicitHeight: 20; radius: 7; color: page.monitorShown ? Qt.rgba(0.2, 0.9, 0.5, 0.18) : Theme.ov(0.06); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb85.color) } GradientStop { position: 1; color: Theme.btnBottom(gb85.color) } } border.color: page.monitorShown ? Theme.emerald : "transparent"; Text { anchors.centerIn: parent; text: i18n.t("MONITOR", i18n.lang); color: page.monitorShown ? Theme.emerald : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: { if (page.monitorFits) page.monitorPanel = !page.monitorPanel; else { page.monitorAsked = !page.monitorShown; if (page.monitorAsked) page.monitorPanel = true } } } }
                 // LIVE SYNC: with the phone remote on, how many phones / browsers follow this mixer (a fader they move lights up cyan here)
                 Rectangle { id: syncChip; objectName: "liveSyncChip"; visible: remote.running; implicitWidth: syncT.implicitWidth + 18; implicitHeight: 20; radius: 10
                     color: remote.remotes > 0 ? Qt.rgba(0.133, 0.827, 0.933, 0.16) : Qt.rgba(0.984, 0.749, 0.141, 0.14); border.color: remote.remotes > 0 ? Theme.cyan : Theme.amber
@@ -571,9 +579,14 @@ Item {
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.line; clip: true
                 Flickable {
+                    // FIT THE SCREEN: the strips never push the page (or the window) bigger: wider than the room they scroll sideways, and
+                    // on a short window (1366 x 768, 1280 x 720) they keep the height a strip needs and scroll up and down instead of
+                    // being cut off at the bottom
+                    id: stripsFlick; objectName: "stripsFlick"
                     anchors.fill: parent; anchors.margins: 8
-                    contentWidth: strips.implicitWidth; contentHeight: height
-                    flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+                    contentWidth: strips.implicitWidth; contentHeight: Math.max(height, page.stripMinH)
+                    flickableDirection: Flickable.HorizontalAndVerticalFlick; boundsBehavior: Flickable.StopAtBounds
+                    ScrollIndicator.vertical: ScrollIndicator { }
                     Row {
                         id: strips
                         spacing: 4
@@ -621,6 +634,8 @@ Item {
                                     MouseArea { anchors.fill: parent; onClicked: page.go("renew") } }
                                 ColumnLayout {
                                     anchors.fill: parent; anchors.margins: 4; anchors.topMargin: 6; spacing: 3
+                                    function needs() { if (stripItem.inBank && implicitHeight + 12 > page.stripNeed) page.stripNeed = Math.ceil(implicitHeight + 12) }
+                                    onImplicitHeightChanged: needs(); Component.onCompleted: needs()
                                     // THE NAME PLATE: the channel number and its name, large, on the channel's own colour
                                     // 1.27: a coloured tab: the strip's kind (mic / instrument / FX / headphones; click to change), its number, its name
                                     Rectangle { Layout.fillWidth: true; implicitHeight: 32; radius: Theme.radiusS; color: Qt.rgba(stripItem.sc.r, stripItem.sc.g, stripItem.sc.b, st && st.effectiveMute ? 0.30 : 0.92)
@@ -651,6 +666,9 @@ Item {
                                                     Rectangle { objectName: "inProgPicker"; implicitWidth: pkT2.implicitWidth + 10; implicitHeight: 16; radius: 3; color: Theme.cyan
                                                         Text { id: pkT2; anchors.centerIn: parent; text: i18n.t("WITH PICTURES…", i18n.lang); color: "#000"; font.family: Theme.mono; font.pixelSize: 6; font.bold: true }
                                                         MouseArea { anchors.fill: parent; onClicked: { inPop.close(); stripPicker.show(page.sel) } } } }
+                                                Rectangle { objectName: "inYoutube" + index; Layout.fillWidth: true; implicitHeight: 16; radius: 3; color: Qt.rgba(1, 0, 0, 0.18); border.color: "#ff3b3b"
+                                                    Text { anchors.centerIn: parent; text: i18n.t("▶ YOUTUBE (LIVE ONLY)", i18n.lang); color: "#ff6b6b"; font.family: Theme.mono; font.pixelSize: 6; font.bold: true }
+                                                    MouseArea { anchors.fill: parent; onClicked: { apps.youtube(page.sel, true); inPop.close() } } }
                                                 Text { visible: inPop.progs.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: apps.available ? i18n.t("no program plays sound now", i18n.lang) : i18n.t("needs Windows 10 (2004) or later", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
                                                 Repeater { model: inPop.progs
                                                     delegate: RowLayout { Layout.fillWidth: true; spacing: 3
@@ -661,6 +679,10 @@ Item {
                                                         Rectangle { objectName: "inProgStereo" + index; implicitWidth: 40; implicitHeight: 16; radius: 3; color: Theme.ov(0.08); border.color: Theme.cyan
                                                             Text { anchors.centerIn: parent; text: i18n.t("STEREO", i18n.lang); color: Theme.cyan; font.family: Theme.mono; font.pixelSize: 6; font.bold: true }
                                                             MouseArea { anchors.fill: parent; onClicked: { apps.capture(modelData.id, modelData.name, page.sel, true); inPop.close() } } } } } } } }
+                                    // YOUTUBE (live only): the badge and the video title, from the browser window that plays it
+                                    Rectangle { objectName: "ytBadge" + index; visible: apps.youtubeStrips.indexOf(index) >= 0; Layout.fillWidth: true; implicitHeight: 14; radius: 3; color: Qt.rgba(1, 0, 0, 0.22); border.color: "#ff3b3b"
+                                        Text { anchors.fill: parent; anchors.leftMargin: 3; anchors.rightMargin: 3; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: i18n.t("YOUTUBE", i18n.lang) + (apps.youtubeTitle !== "" ? " · " + apps.youtubeTitle : ""); color: "#ff6b6b"; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                        ToolTip.visible: ytH.hovered; ToolTip.text: (apps.youtubeTitle !== "" ? apps.youtubeTitle + " — " : "") + i18n.t("live only: not recorded", i18n.lang); HoverHandler { id: ytH } }
                                     StripTone { visible: page.showTone && stripItem.height >= 820; Layout.alignment: Qt.AlignHCenter; strip: index; st: stripItem.st }
                                     RowLayout { visible: !page.simple; Layout.fillWidth: true; spacing: 2
                                         Rectangle { implicitWidth: 14; implicitHeight: 12; radius: 4; color: st && st.armed ? Qt.rgba(1, 0.165, 0.373, 0.85) : Theme.ov(0.05); border.color: Theme.lineSoft; Text { anchors.centerIn: parent; text: "●"; color: st && st.armed ? "#0b0f14" : Theme.dim; font.pixelSize: 7 } MouseArea { anchors.fill: parent; onClicked: engine.setArmed(index, !(st && st.armed)) } ToolTip.visible: armHov.hovered; ToolTip.text: i18n.t("Arm CH ", i18n.lang) + (index + 1) + i18n.t(" for recording", i18n.lang); HoverHandler { id: armHov } }
@@ -992,7 +1014,7 @@ Item {
                 Text { Layout.fillWidth: true; text: i18n.t("After the master meters: the show is not affected", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 6; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
             }
             // 1.27 MONITOR DESK: the right-hand column (about 18 % of the page): listening keys, PHONES, TALKBACK, CLR SOLO, the master strip
-            MonitorDesk { visible: page.monitorPanel; Layout.fillHeight: true; Layout.preferredWidth: Math.max(200, Math.round(page.width * 0.18 / 8) * 8); tick: page.tick }
+            MonitorDesk { visible: page.monitorShown; Layout.fillHeight: true; Layout.preferredWidth: 232; Layout.minimumWidth: 232; Layout.maximumWidth: 232; tick: page.tick }   // a fixed column: never sized from the page
         }
     }
 }

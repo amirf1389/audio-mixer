@@ -23,6 +23,33 @@ Item {
                 Text { text: i18n.t("STREAM & MEDIA:", i18n.lang); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2 }
                 Text { text: media.playlist.length + i18n.t(" in the playlist · ", i18n.lang) + media.message; color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; elide: Text.ElideRight; Layout.fillWidth: true }
                 Text { text: media.playing ? i18n.t("PLAYING", i18n.lang) : i18n.t("STOPPED", i18n.lang); color: media.playing ? Theme.emerald : Theme.dim; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } } }
+        // YOUTUBE (live only): a link or a search opens the official youtube.com page in the default browser; that browser's sound is taken
+        // onto the player strip through APP SOUND (per-program capture), with the title of the video, the system media keys (play / pause /
+        // next) and this player's own fader. Nothing is downloaded or recorded: while it is in the mix the recorder refuses.
+        Rectangle { id: ytCard; objectName: "mediaYoutube"; Layout.fillWidth: true; implicitHeight: ytCol.implicitHeight + 24; radius: Theme.radius; color: Theme.card; border.color: apps.youtubeStrips.length ? "#ff3b3b" : Theme.line
+            property int strip: apps.youtubeStrips.length ? apps.youtubeStrips[0] : engine.selectedStrip
+            property int ver: engine.stripVer(strip, engine.stripTick)
+            readonly property var st: { ver; return engine.stripLite(strip) }
+            ColumnLayout { id: ytCol; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12; spacing: 6
+                RowLayout { Layout.fillWidth: true; spacing: 8
+                    Rectangle { implicitWidth: ytL.implicitWidth + 12; implicitHeight: 18; radius: 4; color: "#ff0000"; Text { id: ytL; anchors.centerIn: parent; text: i18n.t("YOUTUBE", i18n.lang); color: "#fff"; font.family: Theme.mono; font.pixelSize: 9; font.bold: true } }
+                    Text { Layout.fillWidth: true; elide: Text.ElideRight; text: apps.youtubeTitle !== "" ? apps.youtubeTitle : (streaming.now && streaming.now.title ? streaming.now.title : i18n.t("nothing playing", i18n.lang)); color: Theme.ink; font.family: Theme.mono; font.pixelSize: 10; font.bold: true }
+                    Text { text: apps.youtubeStrips.length ? i18n.t("LIVE ON CH ", i18n.lang) + (ytCard.strip + 1) : i18n.t("LIVE ONLY", i18n.lang); color: apps.youtubeStrips.length ? Theme.emerald : Theme.dim; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } }
+                RowLayout { Layout.fillWidth: true; spacing: 6
+                    TextField { id: ytQ; objectName: "ytQuery"; Layout.fillWidth: true; placeholderText: i18n.t("YouTube link or search", i18n.lang); font.family: Theme.mono; font.pixelSize: 9; onAccepted: apps.openYoutube(text) }
+                    Btn { objectName: "ytOpen"; label: "OPEN"; onClicked: apps.openYoutube(ytQ.text) }
+                    Btn { objectName: "ytCapture"; label: "LIVE TO PLAYER"; on: apps.youtubeStrips.length > 0; onColor: "#ff3b3b"; onClicked: apps.youtube(ytCard.strip, true) }
+                    Btn { objectName: "ytRelease"; label: "RELEASE"; visible: apps.youtubeStrips.length > 0; onClicked: apps.youtubeStop() } }
+                RowLayout { Layout.fillWidth: true; spacing: 6
+                    Btn { objectName: "ytPrev"; label: "⏮"; onClicked: streaming.command("previous") }
+                    Btn { objectName: "ytPlay"; label: "⏯"; onClicked: streaming.command("toggle") }
+                    Btn { objectName: "ytNext"; label: "⏭"; onClicked: streaming.command("next") }
+                    Text { text: i18n.t("PLAYER CH ", i18n.lang) + (ytCard.strip + 1); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                    Slider { objectName: "ytFader"; Layout.fillWidth: true; from: -60; to: 10; value: ytCard.st ? ytCard.st.db : 0; onMoved: engine.setGain(ytCard.strip, value) }
+                    Text { text: (ytCard.st ? ytCard.st.db.toFixed(1) : "0.0") + " dB"; color: Theme.ink; font.family: Theme.mono; font.pixelSize: 8 } }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7
+                    text: i18n.t("Opens the official youtube.com page in your browser and mixes what that browser plays, live, on the player channel. Nothing is downloaded or recorded: while YouTube is in the mix the recorder refuses.", i18n.lang) }
+                Text { visible: apps.note !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: apps.note; color: Theme.cyan; font.family: Theme.mono; font.pixelSize: 7 } } }
         // APP AUDIO: what another program plays (a music player, YouTube / YouTube Music in a browser, Spotify, Apple Music, TIDAL, Deezer, Roon ...)
         // taken into the mixer as an input, through WASAPI loopback of the output it plays on. Secure by construction: nothing is decoded,
         // unlocked or logged in; the console only reads what Windows already mixes for the speakers. The apps keep their own accounts and DRM.

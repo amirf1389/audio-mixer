@@ -255,6 +255,9 @@
     <string name="lm_src_off">That source is switched off in SETTINGS &gt; FEATURES.</string>
     <string name="lm_src_need_mic">Allow the microphone first: Android needs it for inputs and for other apps\' audio.</string>
     <string name="lm_capture_old">Other apps\' audio needs Android 10 or later.</string>
+    <string name="lm_yt_no_rec">YOUTUBE is on a player strip: it is live only and is not recorded. Pick another source to record.</string>
+    <string name="lm_yt_web">YOUTUBE (WEB PANEL): youtube.com opens in the STUDIO web panel; its BROWSER fader is the volume. Live only.</string>
+    <string name="lm_yt_blocked">▣ YOUTUBE · silent: the YouTube app does not allow capture. Use YOUTUBE (WEB PANEL) instead.</string>
     <string name="lm_capture_notice_long">Android will ask whether this mixer may hear the sound of other apps. Only apps that allow it can be heard. The sound is mixed live on this strip and is never recorded or saved. Streamed content stays yours to play, not to copy.</string>
     <string name="lm_capture_allow">CONTINUE</string>
     <string name="lm_capture_denied">Other apps\' audio was not allowed: the strip keeps its player.</string>

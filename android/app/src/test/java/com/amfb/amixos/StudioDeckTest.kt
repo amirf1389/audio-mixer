@@ -34,6 +34,7 @@ class StudioDeckTest {
         assertEquals("http://x.test", StudioMap.target("http://x.test", ""))
         assertNull(StudioMap.target("two words", ""))   // no search page set yet: the user is asked for one
         assertEquals("https://s.test/?q=two+words", StudioMap.target("two words", "https://s.test/?q="))
+        assertEquals("YOUTUBE" to "https://www.youtube.com/", StudioMap.TILES.first()); assertTrue(StudioMap.allowed(StudioMap.TILES.first().second))
         assertNull(StudioMap.target("   ", "https://s.test/?q=")); assertTrue(StudioMap.allowed("https://a.test")); assertTrue(!StudioMap.allowed("intent://x")); assertTrue(!StudioMap.allowed("file:///sdcard"))
     }
     @Test fun dragHandleAndStatus() {
