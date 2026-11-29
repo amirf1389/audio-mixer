@@ -135,7 +135,7 @@ nav button{min-height:44px;border-radius:var(--rs);font-size:12px}nav button.cur
 <section id="mst" class="page"><div class="grid">
 <div class="card"><h2>MASTER</h2>
 <div style="display:flex;gap:16px;align-items:stretch"><div style="flex:1"><div class="row"><span>Level</span><b id="xDbT" class="db" style="font:600 22px ui-monospace,monospace;color:var(--cyan)">—</b></div>
-<input type="range" class="h" id="xDb" min="0" max="1000" aria-label="Master fader">
+<div style="display:flex;gap:8px;align-items:center"><span style="font:600 11px var(--mono);color:var(--dim)">L</span><input type="range" class="h" id="xDb" min="0" max="1000" aria-label="Master fader L" style="flex:1"><span style="font:600 11px var(--mono);color:var(--dim)">R</span><input type="range" class="h" id="xDbR" min="0" max="1000" aria-label="Master fader R" style="flex:1"></div>
 <div class="row"><span>Switches<small>DIM takes 20 dB off; MUTE silences the master (the fader stays where it is)</small></span><span class="seg"><button id="xDim">DIM</button><button id="xMute">MUTE</button></span></div></div>
 <div id="xMt" style="display:flex;gap:4px;width:34px;height:150px" aria-label="Master meters"><i style="flex:1;background:#0b0f15;border:1px solid var(--line);position:relative;border-radius:3px"><b style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,var(--green),var(--amber) 80%,var(--red))"></b></i><i style="flex:1;background:#0b0f15;border:1px solid var(--line);position:relative;border-radius:3px"><b style="position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,var(--green),var(--amber) 80%,var(--red))"></b></i></div></div>
 <div class="row"><span>Peak</span><b id="xPk" class="db">—</b></div></div>
@@ -636,9 +636,10 @@ $("#preFind").oninput=drawPresets;
 // was just moved here ignores the state for a moment, so its own echo never pulls it back (and never moves the gain).
 const fq={},held={};let fRaf=0;function sendFrame(k,c){fq[k]=c;held[k]=Date.now();if(!fRaf)fRaf=requestAnimationFrame(()=>{fRaf=0;for(const x of Object.keys(fq)){const c=fq[x];delete fq[x];api("/api/control",c).catch(e=>setSt(e.message,true))}})}
 const mine=k=>Date.now()-(held[k]||0)<600;
-function masterPage(){if(!state||!state.master)return;const M=state.master,f=$("#xDb");
- if(free(f)&&!mine("xm")){f.value=Math.round(dbToPos(M.db)*1000);$("#xDbT").textContent=fmt(M.db)}
- f.oninput=()=>{const v=Math.round(posToDb(f.value/1000)*10)/10;$("#xDbT").textContent=fmt(v);M.db=v;sendFrame("xm",{op:"master",db:v})};f.onpointerdown=()=>{drag=f};
+function masterPage(){if(!state||!state.master)return;const M=state.master,f=$("#xDb"),fR=$("#xDbR");
+ if(free(f)&&!mine("xm")){const p=Math.round(dbToPos(M.db)*1000);f.value=p;fR.value=p;$("#xDbT").textContent=fmt(M.db)}
+ const syncMaster=src=>{const v=Math.round(posToDb(src.value/1000)*10)/10;$("#xDbT").textContent=fmt(v);M.db=v;const p=src.value;if(src===f)fR.value=p;else f.value=p;sendFrame("xm",{op:"master",db:v})};
+ f.oninput=()=>syncMaster(f);fR.oninput=()=>syncMaster(fR);f.onpointerdown=()=>{drag=f};fR.onpointerdown=()=>{drag=fR};
  for(const [id,k,c] of [["#xDim","dim","amb"],["#xMute","mute","red"]]){const b=$(id);b.classList.add(c);if(!mine("x"+k))b.classList.toggle("on",!!M[k]);b.onclick=()=>{buzz();M[k]=!b.classList.contains("on");b.classList.toggle("on",M[k]);sendFrame("x"+k,{op:"master",[k]:M[k]})}}
  const S=state.settings||{},has=S.winVolume>=0,w=$("#xWin");$("#xWinC").style.display=has?"":"none";
  if(has&&free(w)&&!mine("xw")){w.value=S.winVolume;$("#xWinV").textContent=S.winVolume+"%"}

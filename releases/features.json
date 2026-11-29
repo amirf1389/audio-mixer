@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.1.2",
+   "date": "2026-11-29",
+   "title": "1.27.1.2: IAMF codec support and synced L/R master faders",
+   "items": [
+    "NEW · AUDIO FORMATS: IAMF (Immersive Audio Model and Formats) file extension added to the decoder; the open, royalty-free immersive audio format from the Alliance for Open Media is now a recognised audio file",
+    "NEW · MIXER · MASTER: paired L and R faders replace the single master fader; both move together in sync so the stereo balance stays centred, with per-channel level metering on each side",
+    "NEW · WEB REMOTE · MASTER: the browser remote's MASTER page shows paired L / R faders that move in lockstep, matching the console's new layout"
+   ]
+  },
+  {
    "version": "1.27.1.1",
    "date": "2026-11-29",
    "title": "1.27.1.1: MPEG-H, Dolby AC-4, DTS-HD, TrueHD and THX detection",
