@@ -1,5 +1,5 @@
 // SYSTEM EFFECTS (APOs) per Windows endpoint, READ ONLY: Windows sound enhancements are Audio Processing Objects that a driver package
-// (Realtek, Dolby, DTS, Waves MaxxAudio, Nahimic ...) or Windows itself puts into the endpoint's FX property store. They can colour the sound
+// (Realtek, Dolby, DTS, Waves MaxxAudio, Nahimic, THX ...) or Windows itself puts into the endpoint's FX property store. They can colour the sound
 // (EQ, "loudness", virtual surround, voice effects) and add latency, before or after AmF X1. This module only READS:
 //   HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{Render|Capture}\{endpoint}\Properties   (friendly name,
 //       PKEY_AudioEndpoint_Disable_SysFx {1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5 : 1 = enhancements switched off)
@@ -24,7 +24,7 @@ struct Endpoint {
 };
 
 // the maker of an APO from its CLSID (a few well-known ones) or its registered name: "Realtek", "Dolby", "DTS", "Waves", "Nahimic",
-// "Windows" (Microsoft's own), or "" (unknown)
+// "THX", "Windows" (Microsoft's own), or "" (unknown)
 std::string vendorOf(const std::string& clsid, const std::string& name);
 // one endpoint from its property values: props maps "{fmtid},pid" (lower case or not) to the value as text (a REG_MULTI_SZ as values joined
 // by '\n'; a DWORD as its decimal number); names maps a CLSID (any case, with or without braces) to its registered name

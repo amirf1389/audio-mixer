@@ -1,10 +1,19 @@
 {
   "product": "audio-mixer",
-  "version": "1.27.1.0",
+  "version": "1.27.1.1",
   "channel": "stable",
-  "released": "2026-11-28",
+  "released": "2026-11-29",
   "notes": [],
   "features": [
+    {
+      "version": "1.27.1.1",
+      "date": "2026-11-29",
+      "title": "1.27.1.1: MPEG-H, Dolby AC-4, DTS-HD, TrueHD and THX detection",
+      "items": [
+        "NEW · AUDIO FORMATS: Dolby AC-4, DTS-HD and Dolby TrueHD file extensions added to the decoder; MPEG-H 3D Audio (MHA1, MHM1) registered as recognised audio extensions (the optional Fraunhofer extension decodes them)",
+        "NEW · SOUND CARD · APO DETECTION: THX Spatial Audio recognised as an APO vendor alongside Realtek, Dolby, DTS, Waves and Nahimic"
+      ]
+    },
     {
       "version": "1.27.1.0",
       "date": "2026-11-28",

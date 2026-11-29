@@ -28,6 +28,7 @@ std::string vendorOf(const std::string& clsid, const std::string& name) {
   if (has(n, "dts")) return "DTS";
   if (has(n, "waves") || has(n, "maxxaudio")) return "Waves";
   if (has(n, "nahimic") || has(n, "a-volute") || has(n, "avolute")) return "Nahimic";
+  if (has(n, "thx")) return "THX";
   // Windows' own APOs (the "Microsoft" effect proxies and the classic enhancements)
   if (c == "62dc1a93-ae24-464c-a43e-452f824c4250" || c == "637c490d-eee3-4c0a-973f-371958802da2" || c == "5860e1c5-f95c-4a7a-8ec8-8aef24f379a1" ||
       c == "e7f8fc2e-0e5c-4d2a-9c3b-1d9f5c6c2a11" || has(n, "microsoft") || has(n, "windows"))
