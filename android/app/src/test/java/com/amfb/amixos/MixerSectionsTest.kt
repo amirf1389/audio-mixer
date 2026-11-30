@@ -74,22 +74,22 @@ class MixerSectionsTest {
     @Test fun zoomKeysChangeHowManyChannelsStandAcross() {
         val c = Robolectric.buildActivity(LocalMixerActivity::class.java).setup(); val a = c.get()
         fun across() = (find(a.window.decorView, "localChannels") as ViewGroup).getChildAt(0).layoutParams.width
-        val w0 = across(); find(a.window.decorView, "zoomIn")!!.performClick(); val w1 = across()
-        assertTrue("zoom in makes strips wider: $w0 -> $w1", w1 > w0)
+        val w0 = across(); find(a.window.decorView, "zoomOut")!!.performClick(); val w1 = across()
+        assertTrue("zoom out makes strips narrower: $w0 -> $w1", w1 < w0)
         repeat(10) { find(a.window.decorView, "zoomIn")!!.performClick() }; val wMax = across()
         repeat(10) { find(a.window.decorView, "zoomOut")!!.performClick() }; val wMin = across()
         val dn = a.resources.displayMetrics.density
         assertTrue(wMax > wMin && wMin >= (RemoteActivity.MIN_STRIP_DP * dn).toInt())               // never thinner than a fingertip (compact: up to ten across)
         assertEquals(RemoteActivity.compactStripWidthFor(a.resources.displayMetrics.widthPixels, 10, dn), wMin)
-        assertEquals(RemoteActivity.stripWidthFor(a.resources.displayMetrics.widthPixels, 3), wMax)  // at most 3 across, at least …
+        assertEquals(w0, wMax)                                                                        // upright a phone starts at its widest: two per view
         Prefs.local(a).edit().remove("stripZoom").apply()
     }
-    /** the AmF X1 Mixer app is not made compact: four across, 176 px at least, as before */
+    /** the AmF X1 Mixer app is not made compact; upright on a phone two channels per view (1.27.2) */
     @Test fun theMixerAppKeepsItsOwnStrips() {
         Nav.standaloneForTests = true
         try { val a = Robolectric.buildActivity(LocalMixerActivity::class.java).setup().get()
             val w = (find(a.window.decorView, "localChannels") as ViewGroup).getChildAt(0).layoutParams.width
-            assertEquals(RemoteActivity.stripWidthFor(a.resources.displayMetrics.widthPixels, 4), w)
+            assertEquals(RemoteActivity.stripWidthFor(a.resources.displayMetrics.widthPixels, MixerFit.PHONE_ACROSS), w)
             val k = find(a.window.decorView, "eq_0")!!.layoutParams.height; val dn = a.resources.displayMetrics.density   // keys sized from the screen (MixerFit)
             assertTrue("key $k px", k >= (MixerFit.MIN_KEY_DP * dn).toInt() && k <= (MixerFit.MAX_KEY_DP * dn).toInt()) } finally { Nav.standaloneForTests = null }
     }

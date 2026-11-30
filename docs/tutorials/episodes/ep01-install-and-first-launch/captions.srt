@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:06,350
+A m F X 1 tutorial. Episode 1. Install and first launch.
+
+2
+00:00:06,750 --> 00:00:16,730
+Install AmF X1 with the setup program for your system, then start the console. This boot screen appears while the audio engine starts.
+
+3
+00:00:17,130 --> 00:00:24,190
+On the first launch the Factory Setup wizard welcomes you. It walks through seven short steps.
+
+4
+00:00:24,590 --> 00:00:32,150
+Step one is the language. Pick one of more than eighty languages. You can change it later in Settings.
+
+5
+00:00:32,550 --> 00:00:35,900
+Press Next to continue through the wizard.
+
+6
+00:00:36,300 --> 00:00:48,110
+Next, read the terms and licences and tick the box. The following steps ask about your sound card, inputs and outputs; the suggested defaults are fine.
+
+7
+00:00:48,510 --> 00:00:54,640
+On the last step, finish the wizard. The console then opens on the Home page.
+
+8
+00:00:55,040 --> 00:01:01,310
+Home is your starting point. Connect a sound card first, then open the mixer.
+
+9
+00:01:01,710 --> 00:01:06,240
+The engine badge at the top shows that the audio engine is running.
+
+10
+00:01:06,640 --> 00:01:12,830
+The left sidebar takes you to every page. In episode two we take the full tour.
+
+11
+00:01:13,230 --> 00:01:17,560
+Thanks for watching. See you in the next episode.
+

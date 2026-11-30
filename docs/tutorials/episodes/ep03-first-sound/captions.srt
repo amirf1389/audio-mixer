@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:07,070
+A m F X 1 tutorial. Episode 3. First sound: input to master.
+
+2
+00:00:07,470 --> 00:00:15,440
+To hear your first sound, open Setup, Connections and Sound card. Choose the driver for your interface.
+
+3
+00:00:15,840 --> 00:00:23,970
+Pick a sample rate and buffer. Forty eight kilohertz and two hundred fifty six samples is a safe start.
+
+4
+00:00:24,370 --> 00:00:29,650
+Or press Auto Detect and the console chooses working settings for you.
+
+5
+00:00:30,050 --> 00:00:37,730
+In Routing, check that your input is patched to a channel strip. Input one goes to channel one by default.
+
+6
+00:00:38,130 --> 00:00:44,030
+On the Mix page, raise the gain until the strip meter peaks around minus twelve dB.
+
+7
+00:00:44,430 --> 00:00:49,030
+Make sure the strip is not muted, and that solo is off.
+
+8
+00:00:49,430 --> 00:00:52,900
+Push the channel fader up towards zero dB.
+
+9
+00:00:53,300 --> 00:00:58,240
+Finally bring up the master fader. You should now hear your source.
+
+10
+00:00:58,640 --> 00:01:05,130
+Check Meters: the channel and the master both show level. That is your first sound.
+
+11
+00:01:05,530 --> 00:01:09,860
+Thanks for watching. See you in the next episode.
+

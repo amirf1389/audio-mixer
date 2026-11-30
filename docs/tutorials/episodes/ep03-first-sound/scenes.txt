@@ -1,0 +1,10 @@
+#title First sound: input to master
+io|90,105,140,30|To hear your first sound, open Setup, Connections and Sound card. Choose the driver for your interface.
+io|90,175,820,30|Pick a sample rate and buffer. Forty eight kilohertz and two hundred fifty six samples is a safe start.
+io|200,205,130,40|Or press Auto Detect and the console chooses working settings for you.
+routing|90,130,520,400|In Routing, check that your input is patched to a channel strip. Input one goes to channel one by default.
+mixer|205,320,120,100|On the Mix page, raise the gain until the strip meter peaks around minus twelve dB.
+mixer|205,520,120,40|Make sure the strip is not muted, and that solo is off.
+mixer|200,600,130,200|Push the channel fader up towards zero dB.
+mixer|830,250,150,600|Finally bring up the master fader. You should now hear your source.
+meter|-|Check Meters: the channel and the master both show level. That is your first sound.
