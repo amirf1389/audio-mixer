@@ -1960,7 +1960,7 @@
 "WASAPI + DIRECTSOUND",
 "WASAPI: the headset's microphone is kept off. Outputs only.",
 "WATERFALL  20 Hz - 2 kHz, time downward",
-"WAV, FLAC and AIFF are read by the console itself; M4A, MP3, WMA and ALAC by Windows; OGG, Opus, WavPack, APE, DSD, AC-3, E-AC-3, Dolby AC-4, DTS, DTS-HD, TrueHD, MPEG-H 3D Audio and more by the FFmpeg decoders installed with it. Other rates are resampled to the engine rate. The SOUND CARD page has DC removal and dither for the output, so the player never needs the OS mixer.",
+"WAV, FLAC and AIFF are read by the console itself; M4A, MP3, WMA and ALAC by Windows; OGG, Opus, WavPack, APE, DSD, AC-3, E-AC-3, Dolby AC-4, DTS, DTS-HD, TrueHD, MPEG-H 3D Audio, IAMF and more by the FFmpeg decoders installed with it. Other rates are resampled to the engine rate. The SOUND CARD page has DC removal and dither for the output, so the player never needs the OS mixer.",
 "WAVE",
 "WAVEFORM:",
 "WHAT EACH RELEASE BROUGHT",
