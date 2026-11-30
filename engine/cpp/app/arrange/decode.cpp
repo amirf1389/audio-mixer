@@ -244,7 +244,7 @@ bool readAudio(const std::string& path, Audio& out, std::string& err) {
 #endif
 }
 
-std::vector<std::string> audioExtensions() { return {"wav", "w64", "flac", "aif", "aiff", "aifc", "m4a", "aac", "mp4", "mp3", "mp2", "wma", "ogg", "oga", "opus", "alac", "caf", "mka", "webm", "ape", "wv", "tta", "ac3", "eac3", "dts", "amr", "dsf", "dff", "au", "snd"}; }
+std::vector<std::string> audioExtensions() { return {"wav", "w64", "flac", "aif", "aiff", "aifc", "m4a", "aac", "mp4", "mp3", "mp2", "wma", "ogg", "oga", "opus", "alac", "caf", "mka", "webm", "ape", "wv", "tta", "ac3", "eac3", "ac4", "dts", "dtshd", "thd", "mha1", "mhm1", "amr", "dsf", "dff", "au", "snd", "iamf"}; }
 bool isAudioFile(const std::string& path) { const std::string e = extOf(path); const auto l = audioExtensions(); return std::find(l.begin(), l.end(), e) != l.end(); }
 
 }  // namespace am::arr

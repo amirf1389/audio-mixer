@@ -8,6 +8,25 @@
    "items": [
     "NEW · PHONE MIXER upright: two channel strips per view instead of four, wider strips, taller faders and a larger INFO line; swipe to the next page of two channels (the scroll stops on a page); the INFO line above the fader and the bottom bar are kept; on its side and on a tablet more channels stay across",
     "NEW · SPOTIFY (media player) as a player strip source: now playing title and artist and PREV / PLAY/PAUSE / NEXT through Android's own media session (notification access, as on the PLAY page), the sound through Android's playback capture; when Spotify does not allow capture the strip says so (control only) and its fader sets the phone's media volume; live only, the recorder refuses while it is on a strip; no Spotify SDK"
+    ]
+   },
+   {
+   "version": "1.27.1.2",
+   "date": "2026-11-29",
+   "title": "1.27.1.2: IAMF codec support and synced L/R master faders",
+   "items": [
+    "NEW · AUDIO FORMATS: IAMF (Immersive Audio Model and Formats) file extension added to the decoder; the open, royalty-free immersive audio format from the Alliance for Open Media is now a recognised audio file",
+    "NEW · MIXER · MASTER: paired L and R faders replace the single master fader; both move together in sync so the stereo balance stays centred, with per-channel level metering on each side",
+    "NEW · WEB REMOTE · MASTER: the browser remote's MASTER page shows paired L / R faders that move in lockstep, matching the console's new layout"
+   ]
+  },
+  {
+   "version": "1.27.1.1",
+   "date": "2026-11-29",
+   "title": "1.27.1.1: MPEG-H, Dolby AC-4, DTS-HD, TrueHD and THX detection",
+   "items": [
+    "NEW · AUDIO FORMATS: Dolby AC-4, DTS-HD and Dolby TrueHD file extensions added to the decoder; MPEG-H 3D Audio (MHA1, MHM1) registered as recognised audio extensions (the optional Fraunhofer extension decodes them)",
+    "NEW · SOUND CARD · APO DETECTION: THX Spatial Audio recognised as an APO vendor alongside Realtek, Dolby, DTS, Waves and Nahimic"
    ]
   },
   {
