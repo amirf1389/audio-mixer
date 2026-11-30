@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:06,390
+A m F X 1 tutorial. Episode 2. Tour of the console pages.
+
+2
+00:00:06,790 --> 00:00:15,400
+Every page lives in the left sidebar. Home, Mix, Effects, Meters, Routing, Setup and Monitor.
+
+3
+00:00:15,800 --> 00:00:24,530
+The top bar is always visible: the File, Edit, View and Tools menus, engine status, and the master level.
+
+4
+00:00:24,930 --> 00:00:31,640
+Home has quick start buttons for the mixer, scenes, effects, mastering and more.
+
+5
+00:00:32,040 --> 00:00:40,110
+The Mix page holds the channel strips. Each strip has gain, mute, solo, a meter and a fader.
+
+6
+00:00:40,510 --> 00:00:44,730
+On the right are the master strip and the monitor section.
+
+7
+00:00:45,130 --> 00:00:50,690
+Routing is a grid. Each yellow square connects an input to a channel strip.
+
+8
+00:00:51,090 --> 00:00:57,720
+Setup, Connections and Sound card picks the driver, sample rate and buffer size.
+
+9
+00:00:58,120 --> 00:01:03,170
+Meters shows the level of every channel and the master side by side.
+
+10
+00:01:03,570 --> 00:01:10,020
+Settings holds the engine, saved console state, and information about your system.
+
+11
+00:01:10,420 --> 00:01:14,750
+Thanks for watching. See you in the next episode.
+

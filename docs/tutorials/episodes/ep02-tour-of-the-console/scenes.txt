@@ -1,0 +1,10 @@
+#title Tour of the console pages
+home|0,60,80,780|Every page lives in the left sidebar. Home, Mix, Effects, Meters, Routing, Setup and Monitor.
+home|210,8,1010,34|The top bar is always visible: the File, Edit, View and Tools menus, engine status, and the master level.
+home|230,735,980,40|Home has quick start buttons for the mixer, scenes, effects, mastering and more.
+mixer|200,250,560,600|The Mix page holds the channel strips. Each strip has gain, mute, solo, a meter and a fader.
+mixer|830,250,150,600|On the right are the master strip and the monitor section.
+routing|90,130,520,400|Routing is a grid. Each yellow square connects an input to a channel strip.
+io|90,105,820,130|Setup, Connections and Sound card picks the driver, sample rate and buffer size.
+meter|-|Meters shows the level of every channel and the master side by side.
+sys|-|Settings holds the engine, saved console state, and information about your system.

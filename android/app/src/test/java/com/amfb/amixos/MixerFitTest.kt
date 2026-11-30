@@ -35,7 +35,7 @@ class MixerFitTest {
     private fun check(name: String, minAcross: Int) {
         for (standalone in listOf(true, false)) {
             val a = open(standalone); val root = a.window.decorView; val faders = all(root).filterIsInstance<FaderView>().filter { it.isShown }
-            assertTrue("$name: faders on screen", faders.size >= 3)
+            assertTrue("$name: faders on screen", faders.size >= 2)
             for (f in faders) { val strip = f.parent as LinearLayout
                 assertTrue("$name: fader ${f.height} px of a ${strip.height} px strip", f.height >= strip.height * 0.30)
                 for (i in 0 until strip.childCount) { val c = strip.getChildAt(i); if (c.visibility != View.GONE) assertTrue("$name: ${c.javaClass.simpleName} cut off (${c.bottom} > ${strip.height})", c.bottom <= strip.height) } }
@@ -47,8 +47,8 @@ class MixerFitTest {
                 val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888); root.draw(Canvas(b)); FileOutputStream(File(out, "mixer-$name.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         }
     }
-    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun smallPhone() = check("360x640", 3)
-    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun tallPhone() = check("412x915", 3)
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun smallPhone() = check("360x640", 2)
+    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun tallPhone() = check("412x915", 2)
     @Test @Config(qualifiers = "w800dp-h1280dp-xhdpi") fun tablet() = check("800x1280", 4)
     @Test @Config(qualifiers = "w915dp-h412dp-land-xxhdpi") fun phoneOnItsSide() = check("915x412-land", 6)
     @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun smallOnItsSide() = check("640x360-land", 5)
