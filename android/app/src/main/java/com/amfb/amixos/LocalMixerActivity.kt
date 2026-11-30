@@ -118,10 +118,13 @@ class LocalMixerActivity : FitActivity() {
     private val compact by lazy { !Nav.standalone(this) }
     private fun baseAcross(land: Boolean) = if (compact) RemoteActivity.compactAcrossFor(land) else RemoteActivity.acrossFor(land)
     private fun maxAcross() = if (compact) 10 else 8
-    private fun across(land: Boolean) = (MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, land, baseAcross(land)) + prefs().getInt("stripZoom", 0)).coerceIn(3, if (land) 12 else maxAcross())
+    /** 1.27.2: a phone upright shows TWO channels per view (wide strips, tall faders; swipe a page for the next two); a tablet and a phone on its side show more */
+    private fun portraitBase() = MixerFit.portraitAcross(resources.displayMetrics.widthPixels, resources.displayMetrics.density, baseAcross(false))
+    private fun across(land: Boolean) = (if (land) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, land, baseAcross(land)) + prefs().getInt("stripZoom", 0)
+        else portraitBase() + prefs().getInt("stripZoom", 0)).coerceIn(MixerFit.MIN_ACROSS, if (land) 12 else maxAcross())
     private fun stripZoom(d: Int) { val l = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val now = across(l); val next = (now + d).coerceIn(3, maxAcross()); if (next == now) return
-        prefs().edit().putInt("stripZoom", next - baseAcross(l)).apply(); render() }
+        val now = across(l); val next = (now + d).coerceIn(MixerFit.MIN_ACROSS, maxAcross()); if (next == now) return
+        prefs().edit().putInt("stripZoom", next - (if (l) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, true, baseAcross(true)) else portraitBase())).apply(); render() }
     /** the master's width: as before on a big screen, never more than about a fifth of a small one */
     private fun masterW(land: Boolean) = minOf(if (land) 340 else 252, (resources.displayMetrics.widthPixels * 0.22).toInt())
     private fun stripWidth(screenPx: Int, n: Int) = if (compact) RemoteActivity.compactStripWidthFor(screenPx, n, resources.displayMetrics.density)
@@ -236,7 +239,7 @@ class LocalMixerActivity : FitActivity() {
         if (Nav.standalone(this) && Nav.Tab.PLAY in Nav.tabs(true)) chans.addView(fixed(playersStripView()))   // beside the inputs: on screen without a swipe
         for (d in 0 until DECKS) chans.addView(fixed(deckStripView(d)))
         for (g in 0 until Dca.COUNT) { val n = Dca.members(prefs(), g, dcaChannels()).size; if (n > 0) chans.addView(fixed(dcaStripView(g, n))) }   // GROUP FADERS: one per group in use
-        desk.addView(android.widget.HorizontalScrollView(this).apply { isFillViewport = true; addView(chans, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) })
+        desk.addView(MixerFit.PagedScroll(this, if (land) 1 else across(false)).apply { isFillViewport = true; tag = "pagedScroll"; addView(chans, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) })
         desk.addView(stripView(-1).apply { layoutParams = LinearLayout.LayoutParams(masterW(land), LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(4, 0, 4, 0) } }); body.addView(desk); showDecks()
         desk.tag = "secFaders"
         // FADERS FIT THE SCREEN: once the desk has its real height the strip keys are sized for it (MixerFit), on any phone and either way up
@@ -335,16 +338,33 @@ class LocalMixerActivity : FitActivity() {
             } }.show()
     }
     private var ytAskedAt = 0L
+    // ---- SPOTIFY (media player): now playing and transport through MediaSession / MediaController, sound through playback capture
+    private var spPlayingSince = 0L
+    private fun spotifyController(): android.media.session.MediaController? = if (!MediaHub.allowed(this)) null else MediaHub.controllers(this).firstOrNull { it.packageName == FaderSources.SPOTIFY_PKG }
+    private fun spotifyNow(): MediaHub.Now? { val n = if (!MediaHub.allowed(this)) null else runCatching { FaderSources.spotifyNow(MediaHub.controllers(this).map { MediaHub.now(it) }) }.getOrNull()
+        if (n?.playing == true) { if (spPlayingSince == 0L) spPlayingSince = android.os.SystemClock.elapsedRealtime() } else spPlayingSince = 0L; return n }
+    private fun spotifyBlocked(src: FaderSources.Source) = FaderSources.spotifyBlocked(src, AppCapture.running, AppCapture.levelDb, spPlayingSince > 0, if (spPlayingSince > 0) (android.os.SystemClock.elapsedRealtime() - spPlayingSince) / 1000.0 else 0.0)
+    /** control only: the fader sets the phone's media volume */
+    private fun spotifyVolume(db: Double) { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, FaderSources.mediaIndex(db, max), 0) } }
+    /** PREV / PLAY-PAUSE / NEXT under a Spotify strip's INFO line; without notification access a tap opens that setting */
+    private fun spotifyTransport(ch: Int): View = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; contentDescription = "spTransport_$ch"
+        for ((label, tag) in listOf(R.string.lm_sp_prev to "spPrev", R.string.lm_sp_toggle to "spToggle", R.string.lm_sp_next to "spNext"))
+            addView(key(PadButton(this@LocalMixerActivity, getString(label), ConsoleUi.GREEN, 11f)).apply { contentDescription = tag + "_" + ch
+                layoutParams = LinearLayout.LayoutParams(0, keyH(), 1f).apply { setMargins(3, 4, 3, 4) }
+                setOnClickListener { val mc = spotifyController(); if (mc == null) { status.text = getString(R.string.lm_sp_need_access); runCatching { startActivity(MediaHub.accessIntent()) }; return@setOnClickListener }
+                    when (tag) { "spPrev" -> MediaHub.previous(mc); "spNext" -> MediaHub.next(mc); else -> MediaHub.toggle(mc) } } }) }
     /** the STUDIO section shown with its web panel on youtube.com */
     private fun openStudioYoutube() { window.decorView.findViewWithTag<View>("sectionBar")?.let { bar -> (0 until (bar as LinearLayout).childCount).map { bar.getChildAt(it) }.firstOrNull { it.contentDescription == "sec_studio" }?.performClick() }
         window.decorView.findViewWithTag<View>("secStudio")?.let { studio?.openYoutube(it) } }
     private fun infoText(ch: Int, levelDb: Double): String {
         val src = FaderSources.bound(prefs(), ch)
+        if (FaderSources.isSpotify(src)) return FaderSources.spotifyInfo(spotifyNow(), spotifyBlocked(src), AppCapture.levelDb)
         if (FaderSources.youtubeBlocked(src, AppCapture.running, AppCapture.levelDb, (android.os.SystemClock.elapsedRealtime() - ytAskedAt) / 1000.0)) return getString(R.string.lm_yt_blocked)
         val title = if (ch >= 100) prefs().getString("deckTitle${ch - 100}", null) else null
         return FaderSources.info(src, title, if (src.kind == FaderSources.Kind.APP) AppCapture.levelDb else levelDb)
     }
-    private fun infoHeader(ch: Int): View = TextView(this).apply { contentDescription = "srcInfo_$ch"; text = infoText(ch, -120.0); setTextColor(Color.WHITE); textSize = 9f; gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+    private fun infoHeader(ch: Int): View = TextView(this).apply { contentDescription = "srcInfo_$ch"; text = infoText(ch, -120.0); setTextColor(Color.WHITE); val wide = !land && across(false) <= MixerFit.PHONE_ACROSS; textSize = if (wide) 12f else 9f; gravity = Gravity.CENTER; maxLines = if (wide) 2 else 1; ellipsize = android.text.TextUtils.TruncateAt.END
         setPadding(4, 0, 4, if (land) 0 else 8)
         setOnClickListener { pickSource(ch) } }.also { infoViews[ch] = it }
 
@@ -882,6 +902,7 @@ class LocalMixerActivity : FitActivity() {
         val col = ConsoleUi.strip(this, color, 0, false).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(4, 0, 4, 0) } }
         col.addView(TextView(this).apply { text = getString(R.string.lm_deck, deckName(d)); setTextColor(Color.WHITE); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER })
         col.addView(infoHeader(100 + d))   // 1.27: the INFO header in place of the old sub-title
+        if (FaderSources.isSpotify(FaderSources.bound(p, 100 + d))) col.addView(spotifyTransport(100 + d))
         col.addView(key(PadButton(this, fxLabel(l), ConsoleUi.VIOLET, 12f)).apply { on = rack(l).any { it.isNotEmpty() }; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, keyH()).apply { setMargins(6, 4, 6, 4) }
             setOnClickListener { showRack(l) } }.also { fxBtns[l] = it })   // the deck's own rack: the same effects on its left and its right
         col.addView(key(eqKey(100 + d)).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, keyH()).apply { setMargins(6, 4, 6, 4) } })
@@ -894,14 +915,17 @@ class LocalMixerActivity : FitActivity() {
         val db0 = p.getFloat("deckDb$d", 0f).toDouble(); show(if (db0 <= -60) -120.0 else db0)
         col.addView(FaderView(this, color).apply { progress = (com.amfb.amixos.remote.DaemonClient.dbToPos(if (db0 <= -60) -120.0 else db0) * 1000).toInt()
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            onMove = { pos -> val db = com.amfb.amixos.remote.DaemonClient.posToDb(pos / 1000.0); val set = if (db <= -60) -60.0 else db; val was = p.getFloat("deckDb$d", 0f).toDouble(); p.edit().putFloat("deckDb$d", set.toFloat()).apply(); faderStart(100 + d, FaderSources.action(was, set)); show(db); lmTouch(100 + d); applyLevel(engine, 100 + d) } }.also { faders[100 + d] = it })
+            onMove = { pos -> val db = com.amfb.amixos.remote.DaemonClient.posToDb(pos / 1000.0); val set = if (db <= -60) -60.0 else db; val was = p.getFloat("deckDb$d", 0f).toDouble(); p.edit().putFloat("deckDb$d", set.toFloat()).apply(); faderStart(100 + d, FaderSources.action(was, set))
+                val sp = FaderSources.bound(p, 100 + d); if (FaderSources.isSpotify(sp) && spotifyBlocked(sp)) spotifyVolume(set); show(db); lmTouch(100 + d); applyLevel(engine, 100 + d) } }.also { faders[100 + d] = it })
         col.addView(readout); return col
     }
 
     // ---- MASTER RECORDER: the master as it is heard, to FLAC 24-bit in the recorder's folder (TOOLS → RECORDER lists it)
+    internal fun spotifyOnStrip() = (100 until 100 + DECKS).any { FaderSources.isSpotify(FaderSources.bound(prefs(), it)) }
     private fun toggleRec() { if (recWriter != null) stopRec() else startRec() }
     private fun startRec() {
         val e = engine ?: return
+        if (spotifyOnStrip()) { status.text = getString(R.string.lm_sp_no_rec); return }   // SPOTIFY is live only, captured or not
         if (AppCapture.running && (100 until 100 + DECKS).any { FaderSources.isYoutube(FaderSources.bound(prefs(), it)) }) { status.text = getString(R.string.lm_yt_no_rec); return }   // YOUTUBE is live only
         if (loop == null) startAudio()
         val dir = java.io.File(getExternalFilesDir(null) ?: filesDir, "recordings").apply { mkdirs() }

@@ -2,6 +2,15 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.2.0",
+   "date": "2026-11-30",
+   "title": "1.27.2.0: two wide channels per view on the phone, Spotify as a live input",
+   "items": [
+    "NEW · PHONE MIXER upright: two channel strips per view instead of four, wider strips, taller faders and a larger INFO line; swipe to the next page of two channels (the scroll stops on a page); the INFO line above the fader and the bottom bar are kept; on its side and on a tablet more channels stay across",
+    "NEW · SPOTIFY (media player) as a player strip source: now playing title and artist and PREV / PLAY/PAUSE / NEXT through Android's own media session (notification access, as on the PLAY page), the sound through Android's playback capture; when Spotify does not allow capture the strip says so (control only) and its fader sets the phone's media volume; live only, the recorder refuses while it is on a strip; no Spotify SDK"
+   ]
+  },
+  {
    "version": "1.27.1.0",
    "date": "2026-11-28",
    "title": "1.27.1.0: the mixer fits small screens, YouTube as a live input",

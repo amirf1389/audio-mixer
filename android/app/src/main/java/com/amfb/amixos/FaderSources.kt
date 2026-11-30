@@ -48,7 +48,7 @@ object FaderSources {
 
     /** the sources a strip may take: an input strip the input devices, a player strip its deck or the apps */
     fun choices(channel: Int, inputs: List<Source>): List<Source> =
-        if (channel >= 100) listOf(Source(Kind.DECK, channel - 100, "PLAYER " + ('A' + (channel - 100))), Source(Kind.APP, 0, "OTHER APPS"), Source(Kind.APP, YOUTUBE_APP, "YOUTUBE"), Source(Kind.NONE, YOUTUBE_WEB, "YOUTUBE (WEB PANEL)"))
+        if (channel >= 100) listOf(Source(Kind.DECK, channel - 100, "PLAYER " + ('A' + (channel - 100))), Source(Kind.APP, 0, "OTHER APPS"), Source(Kind.APP, YOUTUBE_APP, "YOUTUBE"), Source(Kind.NONE, YOUTUBE_WEB, "YOUTUBE (WEB PANEL)"), Source(Kind.APP, SPOTIFY_APP, SPOTIFY_NAME))
         else listOf(Source(Kind.MIC, 0, "PHONE'S CHOICE")) + inputs
 
     /** YOUTUBE on a player strip, live only: [YOUTUBE_APP] takes the YouTube app's sound through the same other-app playback capture
@@ -60,6 +60,29 @@ object FaderSources {
     fun isYoutube(s: Source) = (s.kind == Kind.APP && s.id == YOUTUBE_APP) || (s.kind == Kind.NONE && s.id == YOUTUBE_WEB)
     /** the YouTube capture stayed silent while the app played: capture is not allowed, the web panel is suggested */
     fun youtubeBlocked(s: Source, capturing: Boolean, levelDb: Double, playingSeconds: Double) = s.kind == Kind.APP && s.id == YOUTUBE_APP && capturing && levelDb <= -90.0 && playingSeconds >= 4.0
+
+    /** SPOTIFY (media player) on a player strip, live only: the Spotify app's sound through the same other-app playback capture, and its
+     *  now playing line and transport through Android's own MediaSession / MediaController (the notification access the PLAY page uses).
+     *  No Spotify SDK. When the capture stays silent while Spotify plays, Spotify does not allow capture: the strip is then control only
+     *  and its fader sets the phone's media volume. Never recorded. */
+    const val SPOTIFY_APP = 3
+    const val SPOTIFY_NAME = "SPOTIFY (media player)"
+    const val SPOTIFY_PKG = "com.spotify.music"
+    fun isSpotify(s: Source) = s.kind == Kind.APP && s.id == SPOTIFY_APP
+    /** a source that is live only: the recorder refuses while one is on a strip */
+    fun liveOnly(s: Source) = isYoutube(s) || isSpotify(s)
+    /** Spotify's own session among the active ones (null: Spotify is not playing or no notification access) */
+    fun spotifyNow(list: List<MediaHub.Now>): MediaHub.Now? = list.filter { it.pkg == SPOTIFY_PKG }.let { l -> l.firstOrNull { it.playing } ?: l.firstOrNull() }
+    /** silent capture while Spotify plays for 4 s or more: capture is not allowed, the strip is control only */
+    fun spotifyBlocked(s: Source, capturing: Boolean, levelDb: Double, playing: Boolean, playingSeconds: Double) = isSpotify(s) && playing && (!capturing || levelDb <= -90.0) && playingSeconds >= 4.0
+    /** the INFO line of a Spotify strip */
+    fun spotifyInfo(now: MediaHub.Now?, blocked: Boolean, levelDb: Double): String = when {
+        blocked -> "▣ SPOTIFY · silent: Spotify does not allow capture, control only"
+        now == null -> "▣ SPOTIFY · not playing (open Spotify, allow notification access)"
+        else -> "▣ " + listOf(now.title, now.artist).filter { it.isNotBlank() }.joinToString(" — ").ifEmpty { "SPOTIFY" } + " · " + (if (now.playing) "" else "paused · ") + (if (levelDb <= -119) "-∞" else String.format(java.util.Locale.ROOT, "%.0f", levelDb))
+    }
+    /** control only: the fader (dB) as a media stream volume index 0..[max] (amplitude, -60 dB or less is 0) */
+    fun mediaIndex(db: Double, max: Int): Int = if (isOff(db) || db <= -60.0) 0 else Math.round(max * Math.pow(10.0, minOf(0.0, db) / 20.0)).toInt().coerceIn(0, max)
 
     // ---- the binding, kept per channel ("src<channel>" = "KIND|id|name|rate|channels")
     fun key(channel: Int) = "src$channel"
