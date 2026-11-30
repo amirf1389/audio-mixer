@@ -80,13 +80,13 @@ simulator profile before it ships. It is listed here so the design is on record;
 
 ## 5. What is and isn't in AmF X1 today
 
-| Feature | State in 1.22.1.0 Beta |
+| Feature | State |
 |---|---|
 | 360 audio (Resonance binaural, azimuth/elevation/distance/spread/room) | **Shipped** |
 | Headphone crossfeed (natural / warm / wide) | **Shipped (1.22.1.0)** |
-| Detect the OS spatial output (Windows Sonic / Dolby / DTS) and route to it untouched | Planned (block 3 continues) |
-| Height panning 2.0 → 9.1.6, Cinema DSP room presets | Planned |
-| Eclipsa / IAMF in-app render via libiamf | Research only — depends on the open libiamf; nothing shipped |
+| Detect the OS spatial output (Windows Sonic / Dolby / DTS) and route to it untouched | **Shipped (0.26.0)** |
+| Height panning 2.0 → 9.1.6, Cinema DSP room presets | **Shipped (0.26.0)** |
+| Eclipsa / IAMF in-app render via libiamf (binaural / stereo / 5.1 / 7.1.4 modes) | **Shipped (0.26.0)** |
 | AMFB DNA W-shape, mid-bass multi-way | Profile described here; shipping status per the changelog |
 
 ## Sources
