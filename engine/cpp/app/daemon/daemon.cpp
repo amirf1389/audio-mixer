@@ -388,12 +388,22 @@ httpd::Response Daemon::handle(const httpd::Request& r) {
     res.body = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b21b6"/><stop offset=".45" stop-color="#2a1356"/><stop offset=".65" stop-color="#140d22"/><stop offset="1" stop-color="#c2410c"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9a8d4"/><stop offset="1" stop-color="#db2777"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/><g fill="#fff" fill-opacity=".22"><rect x="18" y="10" width="4" height="44" rx="2"/><rect x="30" y="10" width="4" height="44" rx="2"/><rect x="42" y="10" width="4" height="44" rx="2"/></g><rect x="18" y="40" width="4" height="14" rx="2" fill="url(#a)"/><rect x="30" y="29" width="4" height="25" rx="2" fill="url(#b)"/><rect x="42" y="19" width="4" height="35" rx="2" fill="url(#c)"/><path d="M20 38L32 27L44 17" stroke="#fff" stroke-opacity=".4" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="12" y="35" width="16" height="6" rx="2" fill="#f1f5f9"/><rect x="24" y="24" width="16" height="6" rx="2" fill="#f1f5f9"/><rect x="36" y="14" width="16" height="6" rx="2" fill="#fbbf24"/><g fill="#1e293b"><rect x="15" y="37.5" width="10" height="1"/><rect x="27" y="26.5" width="10" height="1"/><rect x="39" y="16.5" width="10" height="1"/></g></svg>)SVG";
     return res;
   }
+  if (r.method == "GET" && (r.path == "/remote/codecs.js" || r.path == "/remote/dash.js")) {   // the remote's playback-capability probe and MPEG-DASH player (bridge/codecs.js, bridge/dash.js)
+    static const char kCodecs[] =
+#include "remote_codecs_js.inc"
+      ;
+    static const char kDash[] =
+#include "remote_dash_js.inc"
+      ;
+    res.type = "text/javascript; charset=utf-8"; res.headers.push_back({"Cache-Control", "no-cache"});
+    res.body = r.path == "/remote/codecs.js" ? kCodecs : kDash; return res;
+  }
   if (r.method == "GET" && (r.path == "/remote" || r.path == "/remote/")) {   // THE BROWSER REMOTE: any phone, tablet or computer on the network pairs with the minute's PIN
     static const char kPage[] =
 #include "remote_page.inc"
       ;
     res.type = "text/html; charset=utf-8";
-    res.headers.push_back({"Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; connect-src 'self' ws: wss:; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
+    res.headers.push_back({"Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; connect-src 'self' ws: wss: https: http:; media-src 'self' blob: https: http:; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
     res.body = kPage; return res;
   }
   if (r.method == "GET" && (r.path == "/" || r.path == "/api")) {

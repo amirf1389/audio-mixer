@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- audio + video, two representations each; SegmentTimeline addressing -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S" minBufferTime="PT1.5S">
+  <Period duration="PT8S">
+    <AdaptationSet contentType="video" mimeType="video/mp4" segmentAlignment="true">
+      <SegmentTemplate timescale="90000" initialization="v/$RepresentationID$/init.mp4" media="v/$RepresentationID$/$Time$.m4s">
+        <SegmentTimeline><S t="0" d="180000" r="2"/><S d="180000"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="720p" codecs="avc1.640028" bandwidth="3000000" width="1280" height="720"/>
+      <Representation id="360p" codecs="avc1.42E01E" bandwidth="800000" width="640" height="360"/>
+      <Representation id="hevc" codecs="hvc1.1.6.L120.90" bandwidth="2000000" width="1280" height="720"/>
+    </AdaptationSet>
+    <AdaptationSet contentType="audio" mimeType="audio/mp4">
+      <SegmentTemplate timescale="1000" duration="4000" initialization="a/$RepresentationID$/init.mp4" media="a/$RepresentationID$/$Number$.m4s" startNumber="0"/>
+      <Representation id="ddp" codecs="ec-3" bandwidth="640000"/>
+      <Representation id="aac" codecs="mp4a.40.2" bandwidth="128000"/>
+    </AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="text/vtt"><Representation id="sub" bandwidth="1000"><BaseURL>subs.vtt</BaseURL></Representation></AdaptationSet>
+  </Period>
+</MPD>

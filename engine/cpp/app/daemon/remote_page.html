@@ -209,7 +209,10 @@ nav button{min-height:44px;border-radius:var(--rs);font-size:12px}nav button.cur
 <p class="note">From the computer: the service's sign-in on the console (Spotify) or the computer's media session (any player). Only what plays and the buttons pass here: no sound is downloaded or recorded.</p></div>
 <div class="card"><h2>YOUTUBE (OFFICIAL EMBEDDED PLAYER)</h2><div class="bar"><input id="ytU" class="t" placeholder="paste a YouTube link" aria-label="YouTube link" style="flex:1"><button id="ytGo">PLAY HERE</button></div>
 <div id="ytBox" style="position:relative;padding-top:56.25%;margin-top:8px;display:none"><iframe id="ytF" title="YouTube player" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-<p class="note">YouTube's own embedded player plays on this device. It is not downloaded or recorded.</p></div></div></section>
+<p class="note">YouTube's own embedded player plays on this device. It is not downloaded or recorded.</p></div>
+<div class="card"><h2>MEDIA PLAYER (MPEG-DASH · MP4)</h2><div class="bar"><input id="mpU" class="t" placeholder="link to a .mpd manifest or an .mp4 / .webm / audio file" aria-label="Media link" style="flex:1"><button id="mpGo">PLAY HERE</button><button id="mpStop">STOP</button></div>
+<video id="mpV" controls playsinline style="width:100%;margin-top:8px;display:none;background:#000;border-radius:6px"></video><p id="mpS" class="note" role="status"></p>
+<p class="note">Plays on this device with the browser's own decoders: H.264, AAC, Opus, FLAC and, where the browser and system have them, Dolby Digital Plus or Dolby AC-4. MPEG-DASH: on-demand (static), single-period manifests (SegmentTemplate, SegmentList, SegmentBase); live manifests are not supported. Nothing is downloaded to keep or recorded.</p></div></div></section>
 <section id="sys" class="page"><div class="grid">
 <div class="card"><h2>CONSOLE</h2><div class="kv" id="sKv"></div></div>
 <div class="card"><h2>THIS CONNECTION</h2><div class="kv" id="cKv"></div></div></div></section>
@@ -260,8 +263,12 @@ nav button{min-height:44px;border-radius:var(--rs);font-size:12px}nav button.cur
 <div class="row"><span>Reset these settings</span><button id="oReset">RESET</button></div>
 <div class="row"><span>Forget this device<small>it needs a new PIN to come back</small></span><button id="out" class="on red">FORGET</button></div>
 <p class="note">These settings are kept in this browser only. The console's own settings are on the computer.</p>
-<p class="note" id="oCaptureNote">Screenshots: a web page cannot stop the browser or the device from taking screenshots or recording the screen, so this remote is not hidden from them (the console app and the Android app are).</p></div></div></section>
+<p class="note" id="oCaptureNote">Screenshots: a web page cannot stop the browser or the device from taking screenshots or recording the screen, so this remote is not hidden from them (the console app and the Android app are).</p></div>
+<div class="card"><h2>PLAYBACK CAPABILITIES<small style="display:block;font-weight:400;letter-spacing:0;color:var(--dim)">what this browser on this device can decode (and encode)</small></h2><div class="bar"><button id="capGo">CHECK</button><span class="sp"></span></div>
+<table class="dv"><thead><tr><th>FORMAT</th><th>MSE</th><th>SUPPORTED</th><th>SMOOTH</th><th>POWER-EFFICIENT</th></tr></thead><tbody id="capT"></tbody></table>
+<p class="note" id="capN">MSE: Media Source Extensions (streaming playback). SUPPORTED / SMOOTH / POWER-EFFICIENT: the browser's Media Capabilities answer. "—": this browser cannot say (on a plain http:// address some browsers hide the encoder check). The H.264 encoding row asks the browser's own WebCodecs encoder; AmF X1 itself ships no H.264 encoder.</p></div></div></section>
 </main>
+<script src="/remote/codecs.js"></script><script src="/remote/dash.js"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);let token=null,page=0,state=null,ws=null,poll=null,drag=null,synced=0,tab="mix",busSet=0,lastMeters=null,wakeLock=null,status=null,statusT=null;
@@ -719,4 +726,23 @@ applyOpts();showLock();wake();show();
  document.getElementById("thm").onclick=()=>{const want=document.body.classList.contains("light")?"DARK":"LIGHT";const b=[...document.querySelectorAll("#oTheme button")].find(x=>x.textContent===want);if(b)b.click();else document.body.classList.toggle("light")};
  const st=document.getElementById("st"),nav=document.getElementById("nav");
  setInterval(()=>{document.body.classList.toggle("live",/connected|live|ok|running/i.test(st.textContent)&&!/not|lost|fail/i.test(st.textContent));document.body.classList.toggle("paired",getComputedStyle(nav).display!=="none");if(innerWidth>=1000){const h=document.querySelector("header .top").offsetHeight;nav.style.top=h+"px"}else nav.style.top=""},500)})();
+</script>
+<script>
+// 1.27+: PLAYBACK CAPABILITIES (SETTINGS) and the MEDIA PLAYER (STREAMING): window.AmfCodecs / window.AmfDash come from /remote/codecs.js and /remote/dash.js
+(function(){
+ const $i=id=>document.getElementById(id),yn=v=>v==null?"—":v?"yes":"no";let capDone=false;
+ async function cap(){const T=$i("capT");if(!window.AmfCodecs){T.innerHTML="";const tr=T.insertRow();tr.insertCell().textContent="the capability check did not load";return}
+  capDone=true;T.textContent="";const rows=await AmfCodecs.probeAll(window);for(const r of rows){const tr=T.insertRow();tr.insertCell().textContent=r.name;for(const v of [r.mse,r.supported,r.smooth,r.powerEfficient]){const c=tr.insertCell();c.textContent=yn(v);if(v===true)c.style.color="var(--accent)"}}}
+ $i("capGo").onclick=()=>cap().catch(e=>{$i("capN").textContent=e.message});
+ const nb=document.querySelector('#nav [data-p="set"]');if(nb)nb.addEventListener("click",()=>{if(!capDone)cap().catch(()=>{})});
+ if(document.getElementById("set").style.display==="block")cap().catch(()=>{});
+ let cur=null;const V=$i("mpV"),S=$i("mpS");
+ function stop(){if(cur){cur.destroy();cur=null}V.pause();V.removeAttribute("src");V.load();V.style.display="none"}
+ $i("mpStop").onclick=()=>{stop();S.textContent=""};
+ $i("mpGo").onclick=async()=>{const u=$i("mpU").value.trim();stop();if(!/^(https?:\/\/|\/)/i.test(u)){S.textContent="paste an http(s) link";return}V.style.display="block";
+  try{if(window.AmfDash&&AmfDash.isMpd(u)){S.textContent="reading the manifest…";cur=await AmfDash.play(V,u,{g:window,onStatus:o=>{S.textContent=o.error?"stopped: "+o.error:(o.kind+" segment "+o.segment+" of "+o.of)}});
+    const t=cur.tracks;S.textContent="MPEG-DASH · "+[t.video&&("video "+t.video.codecs+(t.video.height?" "+t.video.height+"p":"")),t.audio&&("audio "+t.audio.codecs)].filter(Boolean).join(" · ")}
+   else{V.src=u;S.textContent="direct file"}
+   await V.play().catch(()=>{})}catch(e){S.textContent=e.message;V.style.display="none"}};
+})();
 </script></body></html>

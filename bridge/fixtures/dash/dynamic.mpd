@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" availabilityStartTime="2026-01-01T00:00:00Z" minimumUpdatePeriod="PT2S">
+  <Period start="PT0S"><AdaptationSet mimeType="audio/mp4" codecs="mp4a.40.2"><SegmentTemplate duration="2" media="$Number$.m4s"/><Representation id="a" bandwidth="1"/></AdaptationSet></Period>
+</MPD>

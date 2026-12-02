@@ -15,7 +15,7 @@ namespace am::arr {
 bool readAudio(const std::string& path, Audio& out, std::string& err);
 bool readFlac(const std::string& path, Audio& out, std::string& err);
 bool readAiff(const std::string& path, Audio& out, std::string& err);
-std::vector<std::string> audioExtensions();   // "wav", "flac", ... : what readAudio is meant for on this platform (for file dialogs and folder scans)
+std::vector<std::string> audioExtensions();   // "wav", "flac", ... : what readAudio is meant for on this platform (for file dialogs and folder scans); video files (mp4 / m4v / mov / 3gp / mkv with H.264 or other video) give their audio track; the picture is not decoded
 bool readFfmpegLib(const std::string& path, Audio& out, std::string& err);   // FFmpeg's shared libraries, when they sit next to the program (ffmpeg_dyn.cpp)
 bool ffmpegAvailable();
 bool isAudioFile(const std::string& path);    // by extension

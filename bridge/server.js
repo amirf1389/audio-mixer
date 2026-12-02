@@ -26,6 +26,8 @@
 //   GET /api/interfaces -> every audio interface grouped across ASIO / WASAPI / DirectSound / Core Audio / ALSA ...
 //   GET /api/sdks     -> third-party processing SDKs (AudioShake, GPU Audio, Camb.ai, Clarity Voice Studio): configured / wired state
 //   GET /api/wasapi-exclusive -> experimental native WASAPI exclusive-mode addon (native/wasapi-exclusive): built / wired state (RtAudio itself is WASAPI shared-mode only)
+//   GET/HEAD /media/* -> files of the folder BRIDGE_MEDIA_DIR (off when unset): MP4 / DASH (.mpd, .m4s) / FLAC / Opus / E-AC-3 / AC-4 ..., with
+//                        the right Content-Type and single byte ranges (206) for seeking and DASH SegmentBase
 //   GET /*            -> serves the mixer page from the repo root (same-origin use)
 const http = require('node:http');
 const fs = require('node:fs');
@@ -77,7 +79,8 @@ const RATE = process.env.BRIDGE_RATE_LIMIT === '0' ? 0 : 1;   // 0 turns the req
 const limiter = security.createLimiter();
 const MAX_SOCKETS = 24;                                         // open audio WebSockets at the same time
 let openSockets = 0;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const mime = require('./mime');
+const TYPES = mime.PAGE;
 
 // Only local pages (and file:// pages, which send "null") may read the API.
 function originAllowed(o) {
@@ -197,6 +200,7 @@ async function handle(req, res) {
     diag.info('lock', name === '*' ? `AI driver lock: every lock forgotten (${n})` : `AI driver lock: ${name} forgotten: its own ASIO driver is tried first again`);
     return [200, { ok: true, removed: n, locks: dl.list() }];
   });
+  if (url.pathname.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) return serveMedia(req, res, url, cors);
   if (req.method !== 'GET') return json(res, 405, { ok: false, error: 'method not allowed' }, cors);
   if (url.pathname === '/api/handoff') {   // the page takes the waiting scene archive once (it is dropped after 2 minutes)
     const h = handoff && Date.now() - handoff.at < 120000 ? handoff : null; handoff = null;
@@ -329,8 +333,23 @@ async function handle(req, res) {
   if (path.relative(ROOT, file).split(path.sep).some(p => p.startsWith('.')) || file.startsWith(__dirname + path.sep) || !security.staticAllowed(ROOT, file)) return json(res, 404, { ok: false, error: 'not found' });
   fs.readFile(file, (err, buf) => {
     if (err) return json(res, 404, { ok: false, error: 'not found' });
-    const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    send(res, 200, buf, { 'Content-Type': type });
+    send(res, 200, buf, { 'Content-Type': mime.typeFor(file) });
+  });
+}
+
+// The media folder: only media types, never dotfiles, never outside the folder; one byte range per request.
+function serveMedia(req, res, url, cors) {
+  let rel; try { rel = decodeURIComponent(url.pathname.slice('/media/'.length)); } catch (_) { return json(res, 400, { ok: false, error: 'bad request' }, cors); }
+  const file = mime.resolveMedia(process.env.BRIDGE_MEDIA_DIR, rel);
+  if (!file) return json(res, 404, { ok: false, error: 'not found' }, cors);
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return json(res, 404, { ok: false, error: 'not found' }, cors);
+    const r = mime.parseRange(req.headers.range, st.size), head = { ...cors, 'Content-Type': mime.typeFor(file), 'Accept-Ranges': 'bytes' };
+    if (r === false) return send(res, 416, '', { ...head, 'Content-Range': 'bytes */' + st.size });
+    const start = r ? r.start : 0, end = r ? r.end : st.size - 1;
+    res.writeHead(r ? 206 : 200, { 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...head, 'Content-Length': String(st.size ? end - start + 1 : 0), ...(r ? { 'Content-Range': `bytes ${start}-${end}/${st.size}` } : {}) });
+    if (req.method === 'HEAD' || !st.size) return res.end();
+    fs.createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
   });
 }
 

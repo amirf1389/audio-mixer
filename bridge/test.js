@@ -3871,3 +3871,4 @@ test('generator SEND TO AMF X1 ON THIS PC: one key file (0600) in the console da
     assert.throws(() => gen.sendToPc('ABC  AMIX1.x.y', { dataDirs: [data], downloads: dl }), /only one/);
   } finally { fsx.rmSync(tmp, { recursive: true, force: true }); }
 });
+require('./media-test');

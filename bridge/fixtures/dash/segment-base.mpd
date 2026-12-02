@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT20S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" codecs="avc1.640028" bandwidth="2500000" width="1920" height="1080">
+        <BaseURL>video-1080.mp4</BaseURL>
+        <SegmentBase indexRange="800-899"><Initialization range="0-799"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>
