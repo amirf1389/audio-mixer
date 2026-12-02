@@ -2456,12 +2456,14 @@ test('OS detection for update links: user agents, Client Hints, explicit choice,
   delete man.files['macos-dmg']; delete man.files['linux-deb']; assert.deepStrictEqual([pf('darwin', 'x64'), pf('linux', 'x64', true)], ['macos', 'linux-tar']); assert.strictEqual(update.platformFile({ files: {} }, { platform: 'win32', arch: 'x64' }), null);
   assert.ok(require('../scripts/make-update').build.toString().includes("'android-apk'") && require('../scripts/make-update').build.toString().includes("'ios-project'"));
   { // AUTO UPDATES (android/AppUpdater.kt): each app's APK entry names its package, build and version code (the apps' build.gradle.kts formula)
-    const mk = require('../scripts/make-update'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'apk-'));
+    const mk = require('../scripts/make-update'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'apk-')), E = mk.versionCodeEpoch();
     for (const n of ['AmF-X1-1.25.0.0-b5-android.apk', 'AmF-X1-1.25.0.0-b6-android.apk', 'AmF-X1-Mixer-1.25.0.0-b6-android.apk']) fs.writeFileSync(path.join(d, n), n);
     const f = mk.build({ releases: d, version: '1.25.0.0', base: 'https://ota.test/releases' }).files;
-    assert.deepStrictEqual([f['android-apk'].name, f['android-apk'].package, f['android-apk'].build, f['android-apk'].versionCode], ['AmF-X1-1.25.0.0-b6-android.apk', 'com.amfb.amixos', 6, 125000006]);
-    assert.deepStrictEqual([f['android-mixer-apk'].package, f['android-mixer-apk'].versionCode, f['android-mixer-apk'].sha256.length], ['com.amfb.amixos.mixer', 125000006, 64]);
-    assert.strictEqual(mk.androidEntry('1.26.1.2', 3, 'x').versionCode, 126010203);
+    assert.deepStrictEqual([f['android-apk'].name, f['android-apk'].package, f['android-apk'].build, f['android-apk'].versionCode], ['AmF-X1-1.25.0.0-b6-android.apk', 'com.amfb.amixos', 6, E + 125000006]);
+    assert.deepStrictEqual([f['android-mixer-apk'].package, f['android-mixer-apk'].versionCode, f['android-mixer-apk'].sha256.length], ['com.amfb.amixos.mixer', E + 125000006, 64]);
+    assert.strictEqual(mk.androidEntry('1.26.1.2', 3, 'x', 0).versionCode, 126010203);
+    // the 1.0.1.0 Beta version reset: the epoch keeps its versionCode above the last 1.27.x APK, so Android installs it as an update
+    assert.strictEqual(E, 200000000); assert.ok(mk.androidEntry('1.0.1.0', 1, 'x').versionCode > mk.androidEntry('1.27.2.0', 99, 'x', 0).versionCode);
     fs.rmSync(d, { recursive: true, force: true });
   }
   // the OTA server
