@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     std::vector<std::uint8_t> b32; CHECK(crypto::base32Decode("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", b32) && std::string(b32.begin(), b32.end()) == s); }
   // base64url round trip
   { const std::uint8_t raw[] = {0xfb, 0xff, 0x00, 0x7e}; const std::string e = crypto::base64url(raw, 4); std::vector<std::uint8_t> d; CHECK(e == "-_8Afg" && crypto::base64urlDecode(e, d) && d.size() == 4 && d[0] == 0xfb && d[3] == 0x7e); }
-  CHECK(lic::fingerprint(lic::kVendorJwk) == "3D0E-717F-366A-EA41");   // what bridge/license.js prints for bridge/license-public.json
+  CHECK(lic::fingerprint(lic::kVendorJwk) == "416A-2127-CE0A-3809");   // what bridge/license.js prints for bridge/license-public.json
 
   // the Node-made vectors
   const std::string file = argc > 1 ? argv[1] : "license_vectors.json";

@@ -17,7 +17,7 @@ namespace am::lic {
 
 struct Jwk { std::string x, y; };                       // base64url, 32 bytes each
 extern const Jwk kVendorJwk;                             // bridge/license-public.json
-std::string fingerprint(const Jwk& k);                   // "3D0E-717F-366A-EA41": sha256(x + "." + y), first 16 hex, upper
+std::string fingerprint(const Jwk& k);                   // "416A-2127-CE0A-3809": sha256(x + "." + y), first 16 hex, upper
 
 struct Plan { const char* id; const char* name; int channels; int rank; };
 const Plan* plan(const std::string& id);                 // nullptr for an unknown plan
