@@ -56,7 +56,8 @@ class Update : public QObject {
   QString lastCheck() const { return s_.value("update/lastCheck").toString(); }
   Q_PROPERTY(QString licenseServer READ licenseServer WRITE setLicenseServer NOTIFY changed)   // where a product key is traded for the full key (https)
   Q_PROPERTY(QString redeemState READ redeemState NOTIFY changed)                              // "" | asking | done | the reason it failed
-  QString licenseServer() const { return s_.value("licence/server", QStringLiteral("http://127.0.0.1:4000")).toString(); }   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
+  static QString defaultLicenseServer() { return QStringLiteral("http://127.0.0.1:4000"); }
+  QString licenseServer() const { const QString v = s_.value("licence/server").toString().trimmed(); return v.isEmpty() ? defaultLicenseServer() : v; }   /* a blank saved address (an emptied field, an older build) is not "no server": it is the built-in one */   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
   QString redeemState() const { return redeem_; }
   QString source() const;
   Q_INVOKABLE void useSource(const QString& which);           // "public" or "local": the signature check is the same for both

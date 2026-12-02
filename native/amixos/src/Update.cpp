@@ -72,7 +72,8 @@ void Update::setLicenseServer(const QString& link) {
   QString t = link.trimmed(); while (t.endsWith('/')) t.chop(1); const QUrl u(t);
   const bool local = u.scheme() == "http" && (u.host() == "127.0.0.1" || u.host() == "localhost");   // a server on this computer (the vendor's own desk)
   if (!t.isEmpty() && !(u.scheme() == "https" || local)) { redeem_ = QStringLiteral("The licence server must be an https address."); emit changed(); return; }
-  s_.setValue("licence/server", t); s_.sync(); if (redeem_ != "asking") redeem_.clear(); emit changed();
+  if (t.isEmpty() || t == defaultLicenseServer()) s_.remove("licence/server"); else s_.setValue("licence/server", t);   // blank = back to the built-in address, and nothing saved that would hide a later built-in one
+  s_.sync(); if (redeem_ != "asking") redeem_.clear(); emit changed();
 }
 QString Update::manageLicenceUrl(const QString& machine, const QString& edition) const {
   QString base = licenseServer().trimmed(); while (base.endsWith('/')) base.chop(1);

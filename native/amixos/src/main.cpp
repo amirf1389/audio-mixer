@@ -1616,7 +1616,9 @@ int main(int argc, char* argv[]) {
           update.useSource("public"); const bool pub = update.source() == "public";
           if (!def || !loc || !pub) { std::fprintf(stderr, "amixos --smoke: update source (default %d, local %d, public %d)\n", def, loc, pub); return 208; } }
         update.setLicenseServer("http://licence.example.org"); if (update.licenseServer() == "http://licence.example.org") return 208;
-        update.setLicenseServer(""); update.redeemProductKey("AAAAA-BBBBB-CCCCC-DDDDD-EEEEE"); if (update.redeemState().isEmpty() || update.redeemState() == "asking") return 209;
+        // a blank address is the built-in Licence Portal, whether the field was emptied or an older build saved "" (that blank used to leave the LICENSE page with no server at all)
+        update.setLicenseServer(""); if (update.licenseServer() != Update::defaultLicenseServer() || QSettings().contains("licence/server")) { std::fprintf(stderr, "amixos --smoke: a blank licence server is not the built-in one\n"); return 209; }
+        QSettings().setValue("licence/server", ""); QSettings().sync(); if (update.licenseServer() != Update::defaultLicenseServer() || update.manageLicenceUrl("A1B2-C3D4-E5F6-0718-293A", "basic").isEmpty()) { std::fprintf(stderr, "amixos --smoke: a saved blank licence server hides the built-in one\n"); return 209; }
         update.setLicenseServer("https://licence.example.org/"); if (update.licenseServer() != "https://licence.example.org") return 210;
         update.redeemProductKey("TOO-SHORT"); if (update.redeemState() == "asking") return 211;
         // MANAGE LICENCE ONLINE (LICENSE page): the licence site with this computer's machine code and plan; nothing else gets into the link
