@@ -7,9 +7,9 @@ Ordered from basic to master. Build an episode with `scripts/tutorials/make-epis
 | 01 | Install and first launch | Basic | done |
 | 02 | Tour of the console pages | Basic | done |
 | 03 | First sound: input to master | Basic | done |
-| 04 | Channel strips and faders | Basic | planned |
-| 05 | Gain staging and meters | Basic | planned |
-| 06 | Mute, solo and PFL | Basic | planned |
+| 04 | Channel strips and faders | Basic | done |
+| 05 | Gain staging and meters | Basic | done |
+| 06 | Mute, solo and PFL | Basic | done |
 | 07 | Input routing and patching | Basic | planned |
 | 08 | Output routing and the master bus | Basic | planned |
 | 09 | Aux buses and monitor sends | Basic | planned |

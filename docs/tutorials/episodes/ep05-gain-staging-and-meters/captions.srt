@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:06,550
+A m F X 1 tutorial. Episode 5. Gain staging and meters.
+
+2
+00:00:06,950 --> 00:00:15,280
+Gain staging means setting the right level at every step of the signal path. It starts with the gain knob on the channel strip.
+
+3
+00:00:15,680 --> 00:00:22,360
+Watch the strip meter while you play your loudest part. Aim for peaks around minus twelve dB.
+
+4
+00:00:22,760 --> 00:00:29,620
+The VU meter in the channel panel shows the peak, the input level and the fader position in numbers.
+
+5
+00:00:30,020 --> 00:00:36,280
+If the input is too quiet, use the input trim to bring it up before you touch the fader.
+
+6
+00:00:36,680 --> 00:00:43,860
+The master meter shows the sum of all channels. Keep its peaks below zero, and leave some headroom.
+
+7
+00:00:44,260 --> 00:00:50,890
+The loudness readout shows the short term LUFS value, which tells you how loud the mix feels.
+
+8
+00:00:51,290 --> 00:00:59,240
+On the Meters page, every channel has a tall meter. Use it to compare levels across all your inputs at a glance.
+
+9
+00:00:59,640 --> 00:01:06,770
+The master meters sit on the right. If they touch the top, lower the gain first, then the faders.
+
+10
+00:01:07,170 --> 00:01:15,070
+Good gain staging gives you clean sound with plenty of headroom. Set gain first, then balance with faders.
+
+11
+00:01:15,470 --> 00:01:19,800
+Thanks for watching. See you in the next episode.
+

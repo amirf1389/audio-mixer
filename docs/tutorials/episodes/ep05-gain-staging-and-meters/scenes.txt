@@ -1,0 +1,10 @@
+#title Gain staging and meters
+mixer|205,320,120,100|Gain staging means setting the right level at every step of the signal path. It starts with the gain knob on the channel strip.
+mixer|205,585,120,220|Watch the strip meter while you play your loudest part. Aim for peaks around minus twelve dB.
+mixer|596,320,224,80|The VU meter in the channel panel shows the peak, the input level and the fader position in numbers.
+mixer|596,435,224,30|If the input is too quiet, use the input trim to bring it up before you touch the fader.
+mixer|845,455,130,360|The master meter shows the sum of all channels. Keep its peaks below zero, and leave some headroom.
+mixer|840,275,125,100|The loudness readout shows the short term LUFS value, which tells you how loud the mix feels.
+meter|95,120,80,700|On the Meters page, every channel has a tall meter. Use it to compare levels across all your inputs at a glance.
+meter|1315,120,60,700|The master meters sit on the right. If they touch the top, lower the gain first, then the faders.
+meter|-|Good gain staging gives you clean sound with plenty of headroom. Set gain first, then balance with faders.

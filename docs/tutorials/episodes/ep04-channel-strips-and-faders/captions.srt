@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:06,720
+A m F X 1 tutorial. Episode 4. Channel strips and faders.
+
+2
+00:00:07,120 --> 00:00:17,240
+Each channel strip carries the same controls from top to bottom: the name, the gain and equalizer section, pan, mute and solo.
+
+3
+00:00:17,640 --> 00:00:25,400
+At the top of the strip, the gain knob sets the input level, with a simple three band equalizer just below it.
+
+4
+00:00:25,800 --> 00:00:32,690
+The pan knob places the channel between left and right in the stereo image. C means centered.
+
+5
+00:00:33,090 --> 00:00:41,280
+Below that sits the strip meter, with the channel fader beside it. The fader sets how loud this channel is in the mix.
+
+6
+00:00:41,680 --> 00:00:48,630
+Unity gain is zero dB. Moving the fader up adds level, moving it down turns the channel down.
+
+7
+00:00:49,030 --> 00:00:57,140
+Click the name bar to open this channel in the large panel on the right, with level, dynamics, equalizer and sends.
+
+8
+00:00:57,540 --> 00:01:04,380
+The panel shows the same fader value, plus the peak and input readings for the selected channel.
+
+9
+00:01:04,780 --> 00:01:13,170
+Use the layer buttons on the left to switch between channels one to sixteen, seventeen to thirty two, auxes and buses.
+
+10
+00:01:13,570 --> 00:01:20,750
+The master strip works the same way. Its fader controls the total output of the whole console.
+
+11
+00:01:21,150 --> 00:01:25,480
+Thanks for watching. See you in the next episode.
+

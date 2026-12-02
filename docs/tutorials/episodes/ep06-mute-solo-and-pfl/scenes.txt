@@ -1,0 +1,10 @@
+#title Mute, solo and PFL
+mixer|200,530,260,40|Under the pan knob, each strip has a mute button and a solo button.
+mixer|200,530,125,40|Press mute to silence a channel without moving its fader. Press it again to bring the channel back.
+mixer|265,530,60,40|Press solo to hear only that channel. The other channels are silenced in your monitors.
+mixer|395,145,190,20|Clear Solo in the actions bar releases every solo at once, and Mute All silences the whole mix.
+mixer|315,145,95,20|If you ever lose track of what is soloed, press Clear Solo.
+monitor-dual-listen|-|Solo in place changes what the main mix plays. PFL, pre fader listen, is different: it sends only the channel to your headphones.
+mixer|1145,375,215,80|On the Monitor panel, the phones level and the solo bus let you listen without changing the show.
+mixer|1145,660,215,40|The Clear Solo button here also resets the monitor solo bus.
+mixer|1145,285,215,50|Dim and Mono help you check balance and compatibility. Mute silences the monitors only.

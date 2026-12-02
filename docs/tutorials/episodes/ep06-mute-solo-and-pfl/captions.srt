@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:06,700
+A m F X 1 tutorial. Episode 6. Mute, solo and PFL.
+
+2
+00:00:07,100 --> 00:00:12,410
+Under the pan knob, each strip has a mute button and a solo button.
+
+3
+00:00:12,810 --> 00:00:19,730
+Press mute to silence a channel without moving its fader. Press it again to bring the channel back.
+
+4
+00:00:20,130 --> 00:00:26,150
+Press solo to hear only that channel. The other channels are silenced in your monitors.
+
+5
+00:00:26,550 --> 00:00:33,720
+Clear Solo in the actions bar releases every solo at once, and Mute All silences the whole mix.
+
+6
+00:00:34,120 --> 00:00:38,760
+If you ever lose track of what is soloed, press Clear Solo.
+
+7
+00:00:39,160 --> 00:00:49,150
+Solo in place changes what the main mix plays. PFL, pre fader listen, is different: it sends only the channel to your headphones.
+
+8
+00:00:49,550 --> 00:00:56,230
+On the Monitor panel, the phones level and the solo bus let you listen without changing the show.
+
+9
+00:00:56,630 --> 00:01:01,390
+The Clear Solo button here also resets the monitor solo bus.
+
+10
+00:01:01,790 --> 00:01:08,630
+Dim and Mono help you check balance and compatibility. Mute silences the monitors only.
+
+11
+00:01:09,030 --> 00:01:13,360
+Thanks for watching. See you in the next episode.
+

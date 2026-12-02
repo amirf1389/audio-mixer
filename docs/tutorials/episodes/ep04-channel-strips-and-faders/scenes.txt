@@ -1,0 +1,10 @@
+#title Channel strips and faders
+mixer|190,255,135,300|Each channel strip carries the same controls from top to bottom: the name, the gain and equalizer section, pan, mute and solo.
+mixer|205,310,110,150|At the top of the strip, the gain knob sets the input level, with a simple three band equalizer just below it.
+mixer|240,485,45,30|The pan knob places the channel between left and right in the stereo image. C means centered.
+mixer|200,585,130,220|Below that sits the strip meter, with the channel fader beside it. The fader sets how loud this channel is in the mix.
+mixer|200,810,130,40|Unity gain is zero dB. Moving the fader up adds level, moving it down turns the channel down.
+mixer|205,255,115,40|Click the name bar to open this channel in the large panel on the right, with level, dynamics, equalizer and sends.
+mixer|596,285,224,130|The panel shows the same fader value, plus the peak and input readings for the selected channel.
+mixer|90,255,90,430|Use the layer buttons on the left to switch between channels one to sixteen, seventeen to thirty two, auxes and buses.
+mixer|830,250,150,600|The master strip works the same way. Its fader controls the total output of the whole console.
