@@ -4,8 +4,8 @@
   "publicKeys": [
     {
       "name": "vendor licence / update / preset-pack verification key (P-256, public half only)",
-      "x": "qs3G8HQmgXrE0oAJn9Vj9jNg15YaPWuclESZ01899Fw",
-      "y": "sugiBjJ1wcFHZRerQRq4VMEFSWrGDc6ts9cnD0x-_i0",
+      "x": "tJXmvTq-SLJefaOCMNRpLxVMQ8gVei0-BBiItaQnYdc",
+      "y": "KWXyQr4ijdxQmWi9mBNoXIC3Kt7BwBN543pdKlvhBwA",
       "mustBePinnedIn": [
         "bridge/license-public.json",
         "npm-installer/lib/public-key.json",

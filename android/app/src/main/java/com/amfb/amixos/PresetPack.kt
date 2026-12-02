@@ -31,8 +31,8 @@ object PresetPack {
     }
 
     // the vendor's public key (bridge/license-public.json): the only key an update manifest is trusted with
-    private const val VENDOR_X = "qs3G8HQmgXrE0oAJn9Vj9jNg15YaPWuclESZ01899Fw"
-    private const val VENDOR_Y = "sugiBjJ1wcFHZRerQRq4VMEFSWrGDc6ts9cnD0x-_i0"
+    private const val VENDOR_X = "tJXmvTq-SLJefaOCMNRpLxVMQ8gVei0-BBiItaQnYdc"
+    private const val VENDOR_Y = "KWXyQr4ijdxQmWi9mBNoXIC3Kt7BwBN543pdKlvhBwA"
     const val MANIFEST_URL = "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/update.json"
     private const val CACHE = "presets-pack.json"
 

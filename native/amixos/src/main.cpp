@@ -850,7 +850,7 @@ int main(int argc, char* argv[]) {
     // the licence: this test machine has no key, so BASIC with 10 channels; a malformed key is refused without storing anything
     if (engine.license().value("state").toString() != "basic" && engine.license().value("source").toString().isEmpty()) { std::fprintf(stderr, "amixos --smoke: licence state unexpected\n"); return 13; }
     if (engine.checkKey("not a key").value("valid").toBool() || engine.activateKey("AMIX1.x.y").value("ok").toBool()) { std::fprintf(stderr, "amixos --smoke: a bad key was accepted\n"); return 14; }
-    if (engine.vendorKeyFingerprint() != "3D0E-717F-366A-EA41") { std::fprintf(stderr, "amixos --smoke: vendor key fingerprint changed\n"); return 15; }
+    if (engine.vendorKeyFingerprint() != "416A-2127-CE0A-3809") { std::fprintf(stderr, "amixos --smoke: vendor key fingerprint changed\n"); return 15; }
     // driver intelligence: the null device has no ladder (plain request); openSmart on it opens like open()
     if (engine.driverPlan("null", "", "").size() != 1 || !engine.openSmart("null", "", "", 48000, 256, 2, 2) || !engine.lastRoute().contains("first try")) { std::fprintf(stderr, "amixos --smoke: openSmart on null failed\n"); return 16; }
     // ARRANGE: a generated WAV imported as a clip plays through the master (the strips stay silent); export writes a file
