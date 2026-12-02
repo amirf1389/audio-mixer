@@ -31,6 +31,7 @@ qt_add_executable(amixos
     src/Access.cpp src/Access.h
     src/Osc.cpp src/Osc.h
     src/Media.cpp src/Media.h
+    src/Studio.cpp src/Studio.h
     src/Samples.cpp src/Samples.h
     src/Links.cpp src/Links.h src/Streaming.cpp src/Streaming.h src/Apps.cpp src/Apps.h src/SysNotify.cpp src/SysNotify.h src/AppWindows.cpp src/AppWindows.h
     src/Update.cpp src/Update.h
@@ -118,6 +119,7 @@ qt_add_qml_module(amixos
         qml/AssistantPage.qml
         qml/SetupPage.qml
         qml/HomePage.qml
+        qml/SKey.qml qml/SRow.qml qml/StripPick.qml qml/VoiceAiPage.qml qml/StreamMixPage.qml qml/SoundboardPage.qml qml/AutomationPage.qml qml/FxSendsPage.qml qml/RoomCalPage.qml
         qml/MixerPage.qml
         qml/TonePage.qml
         qml/RtaEqPage.qml
@@ -197,6 +199,14 @@ if(WIN32)
   target_link_libraries(amixos PRIVATE crypt32)   # STREAMING: tokens sealed with DPAPI
 endif()
 target_link_libraries(amixos PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::QuickControls2 Qt6::Network audiomixer_runtime audiomixer_engine amixos_net amixos_license amixos_arrange amixos_vst3 amixos_vst2 amixos_record amixos_fx amixos_samples amixos_measure amixos_fileanalyze)
+# 1.28 PRESENCE (camera, optional): OFF by default so the core installer carries no Qt Multimedia (and no FFmpeg backend); a build that
+# wants the head-tracking presence check turns it on and ships Qt Multimedia with it. Off: the page says the camera is not in this build.
+option(AMIXOS_CAMERA "build the optional camera presence check (needs Qt Multimedia)" OFF)
+if(AMIXOS_CAMERA)
+  find_package(Qt6 6.4 REQUIRED COMPONENTS Multimedia)
+  target_link_libraries(amixos PRIVATE Qt6::Multimedia)
+  target_compile_definitions(amixos PRIVATE AMIX_CAMERA=1)
+endif()
 if(TARGET Qt6::Widgets)
   target_link_libraries(amixos PRIVATE Qt6::Widgets)
   target_compile_definitions(amixos PRIVATE AMIX_TRAY)

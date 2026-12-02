@@ -333,7 +333,7 @@ class Engine : public QObject {
   std::string currentInputId() const { return rt_ ? curIn_ : std::string(); }   // the device the sound card stream reads now ("" = the default one or none)
   std::function<QString(int input)> appInputName;   // APP CAPTURE (Apps): the name of a program input, e.g. "Spotify L"
   QString liveOnly_;   // LIVE ONLY source (setLiveOnlySource)
-  static int cleanRoute(int input) { return (input >= am::Runtime::kNetInBase && input < am::Runtime::kNetInBase + am::Runtime::kNetInputs) || am::Runtime::isAppInput(input) ? input : std::clamp(input, -1, am::Runtime::kNetInBase - 1); }   // a device input 0 .. 255, a network input, a program input, or -1 (none)
+  static int cleanRoute(int input) { return (input >= am::Runtime::kNetInBase && input < am::Runtime::kNetInBase + am::Runtime::kNetInputs) || am::Runtime::isAppInput(input) || am::Runtime::isIntInput(input) ? input : std::clamp(input, -1, am::Runtime::kNetInBase - 1); }   // a device input 0 .. 255, a network input, a program input, the media player / soundboard (1.28), or -1 (none)
   std::function<bool()> remoteInProcess;   // the network service plays the sound inside this program (phones linked): no working-set trim then
   // SYSTEM OPTIMIZATION (engine/cpp/include/audiomixer/sysopt.hpp): the processor, its core types, an NPU, memory; and the three switches
   //   fastCores: the audio thread asks for the performance cores of a hybrid processor; eco: the interface thread is EcoQoS while the window is
@@ -457,6 +457,7 @@ class Engine : public QObject {
   void setMediaSource(am::Runtime::ExtraSource* s) { sources_.c.store(s); }
   void setSampleSource(am::Runtime::ExtraSource* s) { sources_.d.store(s); }
   void setMeasureIo(am::Runtime::Tap* t, am::Runtime::ExtraSource* s) { taps_.c.store(t); sources_.e.store(s); }
+  void setCalIo(am::Runtime::Tap* t, am::Runtime::ExtraSource* s) { taps_.d.store(t); sources_.f.store(s); }   // 1.28 ROOM & MIC CALIBRATION (Studio)
   ScopeTap& scope() { return scope_; }   // the WATERFALL reads the analyser ring (C++ only)
   // 360 AUDIO: a strip around the head (headphones). az degrees (0 front, 90 right), el -90..90, dist metres, spread 0..1
   // MASTER CHAIN: the PROGRAM EQ (strip index -1 in setEq / eqBand / setGraphicEq: the RTA EQ page's own rack) and MASTERING after it
@@ -551,6 +552,7 @@ class Engine : public QObject {
   Q_INVOKABLE bool saveGeqSlot(int slot, const QString& name, const QVariantList& gains);
   Q_INVOKABLE bool clearGeqSlot(int slot);                                          // EQ bands + high-pass of this strip onto every other strip
   am::Runtime* runtime() { return rt_.get(); }
+  am::fx::Effect* busEffect(int bus) const { return bus >= 0 && bus < kBuses ? buses_[bus].fx.get() : nullptr; }   // 1.28: the BROADCAST DELAY on the STREAM bus (bleep / dump)
   // strips
   Q_INVOKABLE void setGain(int strip, double db);
   Q_INVOKABLE void setPan(int strip, double pan);
@@ -903,7 +905,7 @@ class Engine : public QObject {
   std::vector<std::unique_ptr<am::fx::Effect>> fxGraveyard_; double width_ = 1.0; ScopeTap scope_; TapFanout taps_; Generator gen_; SourceFanout sources_; int blockFrames_ = 0; bool autoOn_ = false; double autoTarget_ = -16, autoMax_ = 12;
   void makeBusFx(int k);   // (re)creates the bus effect at the runtime's rate from kind + values and attaches it
   struct DcaUi { QString name; double db = 0; bool mute = false; int color = 0; bool winVol = false; };
-  struct DuckUi { bool on = false; int keyDca = 0, targetDca = 0; QList<int> keyStrips, targetStrips; double thr = -40, depth = -12, att = 20, hold = 300, rel = 600, lift = 0; } duckUi_;
+  struct DuckUi { bool on = false; int keyDca = 0, targetDca = 0; QList<int> keyStrips, targetStrips; double thr = -40, depth = -12, att = 20, hold = 300, rel = 600, lift = 0; bool vad = false, gameAware = false; double gameDb = -30, vadSens = 0.5; } duckUi_;   // vad / gameAware: 1.28 VOICE-CONTROLLED and GAME-AWARE ducking
   void pushDuck(); QJsonObject duckJson() const; void duckFromJson(const QJsonObject& o);
   struct LoudStripUi { bool ride = false, gate = false; int cls = -1; };
   struct LoudUi { bool masterOn = false; QString preset = QStringLiteral("STREAMING"); double masterTarget = -14, range = 10, up = 3, down = 6, gateThr = -50, hold = 4; QString speed = QStringLiteral("medium"); bool globalOn = false; double globalTarget = -18; LoudStripUi strips[kStrips]; } loudUi_;

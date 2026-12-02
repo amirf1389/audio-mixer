@@ -97,6 +97,7 @@ ApplicationWindow {
     Timer { interval: 1500; running: true; onTriggered: if (!engine.running) root.autoAudio() }   // the first page: the start-up auto start (main.cpp) had its chance; if nothing runs, try once more and tell
     function softRestart() { engine.stop(); engine.refreshDevices(); if (!settings.startLastDevice()) engine.autoStart(settings.defaultFrames); const c = root.current; root.current = "home"; root.current = c; clearPages(); touchPage(c); if (mixerEver) { mixerKeep.active = false; mixerKeep.active = true } root.bootOn = settings.bootAnimation && !noBoot }
     Shortcut { sequence: "Ctrl+Shift+R"; context: Qt.ApplicationShortcut; enabled: !root.setupLocked; onActivated: root.softRestart() }
+    Shortcut { sequence: "Ctrl+Shift+B"; context: Qt.ApplicationShortcut; enabled: !root.setupLocked; onActivated: studio.bleep() }   // 1.28 PROFANITY SHIELD: BLEEP what is still in the broadcast delay
     // THE PAGE LIST as one plain JS array, read once: engine.pages is a C++ list, and every index into it (engine.pages[i]) fetched the
     // whole list again; the accent and the title walk it on every page switch
     readonly property var pageList: { const ps = engine.pages, out = []; for (let i = 0; i < ps.length; ++i) out.push(ps[i]); return out }
@@ -319,7 +320,7 @@ ApplicationWindow {
                 function pageComponent(id) {
                     switch (id) {
                     case "home": return homeC; case "frame": return frameC; case "delay": return delayC; case "cloud": return cloudC; case "cascade": return cascadeC; case "mixer": return null; case "dsp": return toneC; case "rtaeq": return rtaEqC; case "bluetooth": return bluetoothC; case "io": return connC;
-                    case "meter": return levelsC; case "score": return scoreC; case "amp": return ampC; case "assistant": return assistantC; case "store": return storeC; case "streaming": return streamingC; case "update": return updateC; case "lufs": return loudC; case "sys": return settingsC; case "dyn": return compC; case "gate": return gateC; case "bus": return sendC; case "dca": return dcaC; case "assign": return assignC; case "scenes": return scenesC; case "presets": return presetsC; case "routing": return routingC; case "renew": return licenseC; case "arrange": return arrangeC; case "fx": return fxC; case "osc": return oscC; case "phase": return phaseC; case "miceq": return miceqC; case "live": return liveC; case "tools": return toolsC; case "protools": return proToolsC; case "calib": return calibC; case "boot": return bootC; case "help": return helpC; case "acct": return acctC; case "access": return accessC; case "admin": return adminC; case "ai": return aiC; case "engctl": return engctlC; case "plugins": return pluginsC; case "network": return networkC; case "media": return mediaC; case "samples": return samplesC; case "asio": return soundC; case "acoustics": return acousticsC; case "master": return masteringC; case "surround": return spatialC; default: return comingC
+                    case "meter": return levelsC; case "score": return scoreC; case "amp": return ampC; case "assistant": return assistantC; case "store": return storeC; case "streaming": return streamingC; case "update": return updateC; case "lufs": return loudC; case "sys": return settingsC; case "dyn": return compC; case "gate": return gateC; case "bus": return sendC; case "dca": return dcaC; case "assign": return assignC; case "scenes": return scenesC; case "presets": return presetsC; case "routing": return routingC; case "renew": return licenseC; case "arrange": return arrangeC; case "fx": return fxC; case "osc": return oscC; case "phase": return phaseC; case "miceq": return miceqC; case "live": return liveC; case "tools": return toolsC; case "protools": return proToolsC; case "calib": return calibC; case "boot": return bootC; case "help": return helpC; case "acct": return acctC; case "access": return accessC; case "admin": return adminC; case "ai": return aiC; case "engctl": return engctlC; case "plugins": return pluginsC; case "network": return networkC; case "media": return mediaC; case "samples": return samplesC; case "voiceai": return voiceAiC; case "streammix": return streamMixC; case "soundboard": return soundboardC; case "automation": return automationC; case "fxsends": return fxSendsC; case "roomcal": return roomCalC; case "asio": return soundC; case "acoustics": return acousticsC; case "master": return masteringC; case "surround": return spatialC; default: return comingC
                     }
                 }
                 // BUILDING A PAGE: never an empty page area. Until the page is ready (the MIXER too, the longest to build) its name shows with
@@ -389,6 +390,8 @@ ApplicationWindow {
                 Component { id: networkC; NetworkPage {} }
                 Component { id: mediaC; MediaPage {} }
                 Component { id: samplesC; SamplesPage {} }
+                Component { id: voiceAiC; VoiceAiPage {} } Component { id: streamMixC; StreamMixPage {} } Component { id: soundboardC; SoundboardPage {} }   // 1.28
+                Component { id: automationC; AutomationPage {} } Component { id: fxSendsC; FxSendsPage {} } Component { id: roomCalC; RoomCalPage {} }
                 Component { id: streamingC; StreamingPage {} }
                 Component { id: updateC; UpdatePage {} }
                 Component { id: soundC; SoundCardPage {} }
@@ -540,5 +543,5 @@ ApplicationWindow {
                     Text { anchors.centerIn: parent; text: i18n.t("UNLOCK", i18n.lang); color: "#000"; font.family: Theme.mono; font.pixelSize: 10; font.bold: true }
                     MouseArea { anchors.fill: parent; onClicked: liveGo.go() } } }
             Text { visible: liveScreen.note !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: liveScreen.note; color: Theme.amber; font.family: Theme.mono; font.pixelSize: 10; font.bold: true } } }
-    SetupPage { anchors.fill: parent; z: 100; visible: root.setupLocked; onFinished: { settings.finishSetup(); root.forceSetup = false; root.current = settings.startPage } }
+    SetupPage { id: setupWiz; anchors.fill: parent; z: 100; visible: root.setupLocked; onFinished: { settings.finishSetup(); root.forceSetup = false; root.current = setupWiz.openCal ? "roomcal" : settings.startPage } }
 }

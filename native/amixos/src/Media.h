@@ -52,6 +52,7 @@ class Media : public QObject {
   bool autoNext() const { return s_.value("media/autoNext", true).toBool(); } void setAutoNext(bool on) { s_.setValue("media/autoNext", on); emit transportChanged(); }
   double peakDb() const;
   QString message() const { return msg_; }
+  MediaSource* source() { return &src_; }   // 1.28: the MEDIA PLAYER strip takes the source from the master (Studio)
   Q_INVOKABLE int add(const QString& path);                   // a WAV (or every WAV of a folder); returns how many were added
   Q_INVOKABLE void remove(int index);
   Q_INVOKABLE void clear();

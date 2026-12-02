@@ -86,7 +86,9 @@ inline Result analyseRoom(const float* rec, std::size_t n, double fs, const Plan
   const std::size_t n0 = a + static_cast<std::size_t>(0.5 * fs);
   r.roomLevelDb = rmsDb(rec + n0, b - n0); r.peakDb = peakDbOf(rec, n);
   // the decay starts where the excitation stops, plus 5 ms for the speaker and the converter
-  const std::size_t d0 = std::min(n, b + static_cast<std::size_t>(0.005 * fs));
+  // (the sound card and the air delay it by some milliseconds: the first 10 ms piece after the stop that is 6 dB under the room's level)
+  std::size_t d0 = std::min(n, b + static_cast<std::size_t>(0.005 * fs)); { const std::size_t pc = static_cast<std::size_t>(0.01 * fs);
+    for (std::size_t k = b; k + pc <= n && k < b + static_cast<std::size_t>(0.5 * fs); k += pc / 2) if (rmsDb(rec + k, pc) < r.roomLevelDb - 6) { d0 = std::max(d0, k); break; } }
   r.rt60 = rt60FromDecay(rec + d0, n - d0, fs, r.noiseFloorDb, &r.decayRangeDb);
   r.ok = r.roomLevelDb > r.noiseFloorDb + 10; if (!r.ok) r.note = "the test sound did not reach the microphone (turn the speakers up)"; else if (r.rt60 <= 0) r.note = "the room's tail was too short or too quiet to time";
   return r;

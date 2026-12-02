@@ -25,7 +25,7 @@ void MediaSource::render(float* L, float* R, std::size_t frames, double) {
 }
 
 Media::Media(Engine* engine, QObject* parent) : QObject(parent), engine_(engine) {
-  src_.loop.store(s_.value("media/loop", false).toBool()); src_.gainDb.store(s_.value("media/gainDb", -6.0).toDouble());
+  src_.loop.store(s_.value("media/loop", false).toBool()); src_.gainDb.store(s_.value("media/gainDb", 0.0).toDouble());   // 1.28: 100 % (unity) out of the box; the MEDIA PLAYER strip's fader does the rest
   for (const QString& p : s_.value("media/playlist").toStringList()) { QVariantMap m; m["path"] = p; m["name"] = QFileInfo(p).fileName(); m["seconds"] = 0.0; m["ok"] = QFileInfo::exists(p); m["error"] = QFileInfo::exists(p) ? QString() : QStringLiteral("file not found"); list_ << m; }
   engine_->setMediaSource(&src_);
   connect(engine_, &Engine::stateChanged, this, [this] { reloadForRate(); });   // a device at another rate: resample the loaded clip

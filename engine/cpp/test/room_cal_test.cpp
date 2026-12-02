@@ -31,6 +31,9 @@ int main() {
     std::printf("cal: room RT60 %.2f s -> measured %.2f s (floor %.1f dB, level %.1f dB, range %.0f dB) %s\n", rt, r.rt60, r.noiseFloorDb, r.roomLevelDb, r.decayRangeDb, r.note.c_str());
     CHECK(r.ok); CHECK(std::fabs(r.rt60 - rt) < 0.15 * rt); CHECK(std::fabs(r.noiseFloorDb - (-70)) < 1.0);
   }
+  // the sound card's round trip delays the recording by 40 ms: the same RT60
+  { auto rec = room(sig, 0.6, -70); rec.insert(rec.begin(), static_cast<std::size_t>(0.04 * kFs), 0.f); rec.resize(sig.size()); cal::Result r = cal::analyseRoom(rec.data(), rec.size(), kFs, p);
+    std::printf("cal: 40 ms late recording: RT60 %.2f s\n", r.rt60); CHECK(std::fabs(r.rt60 - 0.6) < 0.09); }
   // rumble: a 50 Hz hum stronger than the hiss -> HPF 120 Hz; a clean floor -> 80 Hz
   { const auto rec = room(sig, 0.5, -72, -62); cal::Result r = cal::analyseRoom(rec.data(), rec.size(), kFs, p); cal::suggest(r); std::printf("cal: rumble share %.2f -> HPF %.0f Hz\n", r.rumbleShare, r.hpfHz); CHECK(r.hpfHz == 120); }
   { const auto rec = room(sig, 0.5, -72); cal::Result r = cal::analyseRoom(rec.data(), rec.size(), kFs, p); cal::suggest(r); CHECK(r.hpfHz == 80); }

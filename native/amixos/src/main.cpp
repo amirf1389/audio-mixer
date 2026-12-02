@@ -62,6 +62,7 @@
 #include "Access.h"
 #include "Osc.h"
 #include "Media.h"
+#include "Studio.h"
 #include "Samples.h"
 #include "paths/paths.hpp"
 #include "samples/samples.hpp"
@@ -222,6 +223,7 @@ int main(int argc, char* argv[]) {
   if (!lang.isEmpty()) i18n.setLang(lang);   // --lang fa: start in that language (also for --shots)
   AppWindows appWindows;   // PROGRAM PICTURES for the app picker and the live program view (before the interface: it outlives it)
   Apps apps(&engine);   // before the interface, so it outlives it: every strip reads it (a page must never see it gone at exit)
+  Studio studio(&engine, &media, &apps);   // 1.28 creator tools: VOICE AI, STREAM MIX, SOUNDBOARD, AUTOMATION, FX SENDS, ROOM & MIC CALIBRATION
   apps.titleOf = [&appWindows](quint32 pid) { return appWindows.titleOf(pid); };   // YOUTUBE: the video title from the window title
   // AUTO-SAVE JOURNAL: the last run died (its marker is still there): the mixer, routing, scenes and settings back from the last good save
   const bool anyTestRun = smoke || bench || !shots.isEmpty() || !film.isEmpty() || !bigShots.isEmpty();
@@ -247,7 +249,8 @@ int main(int argc, char* argv[]) {
   Streaming streaming(&remote); streaming.dryRun = smoke || !shots.isEmpty(); qml.rootContext()->setContextProperty("streaming", &streaming);
   qml.rootContext()->setContextProperty("appWindows", &appWindows); qml.addImageProvider(QStringLiteral("appwin"), new AppWindowImages(&appWindows));   // the engine owns the provider
   qml.rootContext()->setContextProperty("volume", &volume);
-  qml.rootContext()->setContextProperty("apps", &apps);   // APP CAPTURE: several programs, each on its own strips
+  qml.rootContext()->setContextProperty("apps", &apps);
+  qml.rootContext()->setContextProperty("studio", &studio);   // APP CAPTURE: several programs, each on its own strips
   qml.rootContext()->setContextProperty("samples", &samples);
   update.pluginDir = settings.vstUserFolder(); QObject::connect(&update, &Update::pluginInstalled, &settings, [&] { settings.rescanVst(); });   // PLUG-IN DOWNLOADS land in the console's own plug-in folder
   qml.rootContext()->setContextProperty("updater", &update);
@@ -2161,9 +2164,11 @@ int main(int argc, char* argv[]) {
         proTools.setProperty("preview", true);
         frame.setCardType(0, "aec-in"); frame.setCardType(1, "digital-in"); frame.setCardType(2, "analog-out"); frame.setCardType(3, "hybrid");
         frame.setPhantom(0, 0, true); frame.setPhantom(0, 1, true); frame.setChannelStrip(0, 0, 0); frame.setChannelStrip(0, 1, 1); frame.setLogicIn(2, true); frame.setLogicIn(7, true);   // a populated frame for the I/O FRAME picture
-        for (const char* id : {"home", "frame", "engctl", "delay", "cloud", "cascade", "mixer", "dsp", "dyn", "gate", "bus", "dca", "scenes", "presets", "routing", "renew", "arrange", "io", "meter", "score", "amp", "assistant", "store", "lufs", "sys", "fx", "osc", "phase", "acoustics", "surround", "master", "rtaeq", "miceq", "live", "tools", "protools", "calib", "boot", "help", "acct", "access", "admin", "ai", "plugins", "network", "media", "asio", "samples", "rtaeq", "bluetooth"}) {
+        for (const char* id : {"home", "frame", "engctl", "delay", "cloud", "cascade", "mixer", "dsp", "dyn", "gate", "bus", "dca", "scenes", "presets", "routing", "renew", "arrange", "io", "meter", "score", "amp", "assistant", "store", "lufs", "sys", "fx", "osc", "phase", "acoustics", "surround", "master", "rtaeq", "miceq", "live", "tools", "protools", "calib", "boot", "help", "acct", "access", "admin", "ai", "plugins", "network", "media", "asio", "samples", "rtaeq", "bluetooth", "voiceai", "streammix", "soundboard", "automation", "fxsends", "roomcal"}) {
           if (const QStringList only = qEnvironmentVariable("AMIX_SHOTS_PAGES").split(',', Qt::SkipEmptyParts); !only.isEmpty() && !only.contains(QString::fromLatin1(id))) continue;   // AMIX_SHOTS_PAGES=mixer,asio: only those pages (a quick look at one page)
           if (QString::fromLatin1(id) == "rtaeq") { QVariantList golden; for (double g : {1.0, 5.0, 3.0, 3.0, 4.0, 2.0, 2.0, 3.0, 3.0, 1.0}) golden << g; engine.setGraphicEq(0, golden, true); }   // the beta's Golden EQ on the shot
+          { static bool studioDemo = false; const QString pid = QString::fromLatin1(id);   // 1.28: the creator pages photographed populated (the demo state only when they are asked for alone)
+            if (!studioDemo && (pid == "voiceai" || pid == "streammix" || pid == "soundboard" || pid == "automation" || pid == "fxsends" || pid == "roomcal") && qEnvironmentVariableIsSet("AMIX_SHOTS_PAGES")) { studioDemo = true; studio.demo(); for (int k = 0; k < 10; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 50); } }
           win->setProperty("current", QString::fromLatin1(id)); for (int k = 0; k < 6; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
           const QImage img = win->grabWindow(); img.save(shots + "/" + id + ".png"); std::printf("amixos --shots: %s %dx%d\n", id, img.width(), img.height());
           if (QString::fromLatin1(id) == "amp") {   // AMP / SYSTEM: a sub on output 3, tops on 1-2, a delayed fill; the stage of output 1 is checked against the engine

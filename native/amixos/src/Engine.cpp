@@ -406,14 +406,14 @@ int Engine::duckRole(int i) const {
   return 0;
 }
 void Engine::pushDuck() {
-  if (!rt_) return; am::DuckParams p; p.on = duckUi_.on; p.thresholdDb = duckUi_.thr; p.depthDb = duckUi_.depth; p.attackMs = duckUi_.att; p.holdMs = duckUi_.hold; p.releaseMs = duckUi_.rel; p.liftDb = duckUi_.lift;
+  if (!rt_) return; am::DuckParams p; p.on = duckUi_.on; p.thresholdDb = duckUi_.thr; p.depthDb = duckUi_.depth; p.attackMs = duckUi_.att; p.holdMs = duckUi_.hold; p.releaseMs = duckUi_.rel; p.liftDb = duckUi_.lift; p.vad = duckUi_.vad; p.gameAware = duckUi_.gameAware; p.gameDb = duckUi_.gameDb; p.vadSensitivity = duckUi_.vadSens;
   rt_->setDucker(p); for (int i = 0; i < kStrips; ++i) rt_->setDuckRole(i, duckUi_.on ? duckRole(i) : 0);
 }
 QVariantMap Engine::duckState() const {
   auto ints = [](const QList<int>& l) { QVariantList v; for (int x : l) v << x; return v; };
   QVariantList keys, targets; for (int i = 0; i < kStrips; ++i) { const int r = duckRole(i); if (r == 1) keys << i; else if (r == 2) targets << i; }
   return {{"on", duckUi_.on}, {"keyDca", duckUi_.keyDca}, {"targetDca", duckUi_.targetDca}, {"keyStrips", ints(duckUi_.keyStrips)}, {"targetStrips", ints(duckUi_.targetStrips)}, {"threshold", duckUi_.thr}, {"depth", duckUi_.depth},
-          {"attack", duckUi_.att}, {"hold", duckUi_.hold}, {"release", duckUi_.rel}, {"lift", duckUi_.lift}, {"keys", keys}, {"targets", targets}};
+          {"attack", duckUi_.att}, {"hold", duckUi_.hold}, {"release", duckUi_.rel}, {"lift", duckUi_.lift}, {"vad", duckUi_.vad}, {"gameAware", duckUi_.gameAware}, {"gameDb", duckUi_.gameDb}, {"vadSens", duckUi_.vadSens}, {"keys", keys}, {"targets", targets}};
 }
 void Engine::setDuck(const QVariantMap& c) {
   auto strips = [](const QVariant& v) { QList<int> l; for (const QVariant& x : v.toList()) { const int i = x.toInt(); if (i >= 0 && i < kStrips && !l.contains(i)) l << i; } return l; };
@@ -428,6 +428,10 @@ void Engine::setDuck(const QVariantMap& c) {
   if (c.contains("hold")) duckUi_.hold = std::clamp(c.value("hold").toDouble(), 0.0, 5000.0);
   if (c.contains("release")) duckUi_.rel = std::clamp(c.value("release").toDouble(), 10.0, 5000.0);
   if (c.contains("lift")) duckUi_.lift = std::clamp(c.value("lift").toDouble(), 0.0, 6.0);
+  if (c.contains("vad")) duckUi_.vad = c.value("vad").toBool();
+  if (c.contains("gameAware")) duckUi_.gameAware = c.value("gameAware").toBool();
+  if (c.contains("gameDb")) duckUi_.gameDb = std::clamp(c.value("gameDb").toDouble(), -60.0, 0.0);
+  if (c.contains("vadSens")) duckUi_.vadSens = std::clamp(c.value("vadSens").toDouble(), 0.0, 1.0);
   if (duckUi_.keyDca > 0 && duckUi_.keyDca == duckUi_.targetDca) duckUi_.targetDca = 0;   // a group is not its own key
   pushDuck(); emit duckChanged(); emit groupsChanged();
 }
@@ -889,6 +893,7 @@ QVariantMap Engine::ioInfo() const {
 }
 QString Engine::inputLabel(int input) const {
   if (am::Runtime::isAppInput(input)) return QStringLiteral("APP · ") + (appInputName ? appInputName(input) : QString::number(input - am::Runtime::kAppInBase + 1));
+  if (am::Runtime::isIntInput(input)) { const int k = input - am::Runtime::kIntInBase; static const char* side[] = {" L", " R", ""}; return QString::fromLatin1(k / 3 == am::Runtime::kIntMedia ? "MEDIA PLAYER" : "SOUNDBOARD") + QString::fromLatin1(side[k % 3]); }
   if (input < 0 || !rt_) return QStringLiteral("—"); QString n = inDevName_; n.remove(QRegularExpression("\\s*\\(.*\\)$")); if (n.size() > 14) n = n.left(14);
   return (n.isEmpty() ? QString() : n + " · ") + "IN " + QString::number(input + 1);
 }
@@ -1133,10 +1138,11 @@ QVariantList Engine::outputSources() const {
   QVariantList l; auto add = [&](int idx, const QString& name, const QString& group) { QVariantMap m; m["index"] = idx; m["name"] = name; m["group"] = group; l << m; };
   add(am::Runtime::kSrcOff, "OFF", "off"); add(am::Runtime::kSrcMasterL, "MASTER L", "master"); add(am::Runtime::kSrcMasterR, "MASTER R", "master"); add(am::Runtime::kSrcMasterMono, "MASTER MONO", "master"); add(am::Runtime::kSrcMonL, "MONITOR L", "monitor"); add(am::Runtime::kSrcMonR, "MONITOR R", "monitor");
   for (int k = 0; k < kBuses; ++k) { add(am::Runtime::kSrcBus0L + 2 * k, buses_[k].name + " L", "bus"); add(am::Runtime::kSrcBus0L + 2 * k + 1, buses_[k].name + " R", "bus"); }
+  for (int k = 0; k < am::Runtime::kMixMinus; ++k) add(am::Runtime::kSrcMixMinus0 + k, QStringLiteral("MIX-MINUS %1").arg(k + 1), "mixminus");   // 1.28: everyone but member k (STREAM MIX page)
   return l;
 }
 void Engine::setInputRoute(int strip, int input) { if (strip < 0 || strip >= kStrips) return; inRoute_[strip] = cleanRoute(input); if (rt_) rt_->setInputRoute(strip, inRoute_[strip]); emit routingChanged(); }
-void Engine::setOutputRoute(int out, int source) { if (out < 0 || out >= kOutputs) return; outRoute_[out] = source == am::Runtime::kSrcMasterMono ? source : std::clamp(source, 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); if (rt_) rt_->setOutputRoute(out, outRoute_[out]); emit routingChanged(); }
+void Engine::setOutputRoute(int out, int source) { if (out < 0 || out >= kOutputs) return; outRoute_[out] = source == am::Runtime::kSrcMasterMono || am::Runtime::isMixMinusSource(source) ? source : std::clamp(source, 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); if (rt_) rt_->setOutputRoute(out, outRoute_[out]); emit routingChanged(); }
 void Engine::resetRouting() { for (int i = 0; i < kStrips; ++i) inRoute_[i] = i; for (int o = 0; o < kOutputs; ++o) outRoute_[o] = am::Runtime::defaultOutputSource(o); if (rt_) { for (int i = 0; i < kStrips; ++i) rt_->setInputRoute(i, inRoute_[i]); for (int o = 0; o < kOutputs; ++o) rt_->setOutputRoute(o, outRoute_[o]); } emit routingChanged(); }
 // ---- bus effects
 QVariantList Engine::fxCatalog() const { QVariantList l; for (const auto& [k, n] : am::fx::catalog()) { QVariantMap m; m["kind"] = QString::fromStdString(k); m["name"] = QString::fromStdString(n); l << m; } return l; }
@@ -2022,11 +2028,12 @@ QVariantList Engine::pages() const {
     {"START", "home", "HOME", "⌂", true},
     {"MIX", "mixer", "MIXER", "☰", true}, {"MIX", "arrange", "ARRANGE", "≡", true}, {"MIX", "dsp", "TONE (EQ)", "∿", true}, {"MIX", "rtaeq", "RTA EQ", "◭", true}, {"MIX", "master", "MASTERING", "◈", true}, {"MIX", "dyn", "COMPRESSOR", "⩏", true}, {"MIX", "gate", "NOISE GATE", "▣", true},
     {"MIX", "fx", "EFFECTS", "✨", true}, {"MIX", "delay", "DELAY", "⧗", true}, {"MIX", "surround", "360 AUDIO", "◍", true}, {"MIX", "bus", "SEND TO", "⇉", true}, {"MIX", "dca", "GROUP FADERS", "☷", true}, {"MIX", "assign", "MUTE GROUPS", "⊘", true},
-    {"ROUTE", "io", "CONNECTIONS", "⚡", true}, {"ROUTE", "routing", "ROUTING", "⎇", true}, {"ROUTE", "frame", "I/O FRAME", "▦", true}, {"ROUTE", "amp", "AMP / SYSTEM", "⏚", true},
+    {"MIX", "voiceai", "VOICE AI", "◐", true}, {"MIX", "automation", "AUTOMATION", "⟲", true}, {"MIX", "fxsends", "FX SENDS", "⤳", true},
+    {"ROUTE", "io", "CONNECTIONS", "⚡", true}, {"ROUTE", "routing", "ROUTING", "⎇", true}, {"ROUTE", "frame", "I/O FRAME", "▦", true}, {"ROUTE", "amp", "AMP / SYSTEM", "⏚", true}, {"ROUTE", "streammix", "STREAM MIX", "⇶", true},
     {"METER", "meter", "LEVELS", "▓", true}, {"METER", "score", "SOUND SCORE", "★", true}, {"METER", "lufs", "LOUDNESS", "◎", true}, {"METER", "osc", "WAVEFORM", "∽", true}, {"METER", "phase", "PHASE", "☯", true}, {"METER", "acoustics", "ACOUSTICS", "⌇", true},
-    {"SOURCE", "media", "STREAM & MEDIA", "▶", true}, {"SOURCE", "streaming", "STREAMING LINKS", "🔗", true}, {"SOURCE", "live", "LIVE SOURCES", "☉", true}, {"SOURCE", "ai", "AI MIX", "◇", true}, {"SOURCE", "assistant", "AI ASSISTANT", "✦", true}, {"SOURCE", "store", "STORE", "⬡", true}, {"SOURCE", "engctl", "ENGINE CONTROL", "⚡", true}, {"SOURCE", "tools", "TOOLS", "⚒", true}, {"SOURCE", "protools", "PRO TOOLS", "◉", true}, {"SOURCE", "plugins", "PLUGINS", "⬡", true}, {"SOURCE", "samples", "SAMPLES", "▦", true},
+    {"SOURCE", "media", "STREAM & MEDIA", "▶", true}, {"SOURCE", "streaming", "STREAMING LINKS", "🔗", true}, {"SOURCE", "live", "LIVE SOURCES", "☉", true}, {"SOURCE", "ai", "AI MIX", "◇", true}, {"SOURCE", "assistant", "AI ASSISTANT", "✦", true}, {"SOURCE", "store", "STORE", "⬡", true}, {"SOURCE", "engctl", "ENGINE CONTROL", "⚡", true}, {"SOURCE", "tools", "TOOLS", "⚒", true}, {"SOURCE", "protools", "PRO TOOLS", "◉", true}, {"SOURCE", "plugins", "PLUGINS", "⬡", true}, {"SOURCE", "samples", "SAMPLES", "▦", true}, {"SOURCE", "soundboard", "SOUNDBOARD", "▩", true},
     {"DEVICE", "asio", "SOUND CARD", "◉", true}, {"DEVICE", "bluetooth", "BLUETOOTH", "⮁", true}, {"DEVICE", "network", "NETWORK", "⮞", true}, {"DEVICE", "cloud", "CLOUD", "☁", true}, {"DEVICE", "cascade", "CASCADE", "⚭", true},
-    {"SYSTEM", "update", "SOFTWARE UPDATE", "⟳", true}, {"SYSTEM", "presets", "PRESETS", "⬇", true}, {"SYSTEM", "sys", "SETTINGS", "⚙", true}, {"SYSTEM", "acct", "ACCOUNT", "☺", true}, {"SYSTEM", "access", "ACCESS", "⚿", true}, {"SYSTEM", "renew", "LICENSE", "★", true}, {"SYSTEM", "admin", "ADMIN", "⚑", true}, {"SYSTEM", "calib", "CALIBRATE", "⌖", true},
+    {"SYSTEM", "update", "SOFTWARE UPDATE", "⟳", true}, {"SYSTEM", "presets", "PRESETS", "⬇", true}, {"SYSTEM", "sys", "SETTINGS", "⚙", true}, {"SYSTEM", "acct", "ACCOUNT", "☺", true}, {"SYSTEM", "access", "ACCESS", "⚿", true}, {"SYSTEM", "renew", "LICENSE", "★", true}, {"SYSTEM", "admin", "ADMIN", "⚑", true}, {"SYSTEM", "calib", "CALIBRATE", "⌖", true}, {"SYSTEM", "roomcal", "ROOM & MIC CAL", "◎", true},
     {"HELP", "help", "HELP", "?", true}, {"HELP", "scenes", "SCENES", "⚐", true}, {"SYSTEM", "boot", "DIAGNOSTICS", "⏻", true},
   };
   // built once (the table is fixed): QML reads this property per element (a sequence reference reloads it on every index), and the window's
@@ -2219,7 +2226,7 @@ void Engine::applyConsoleJson(const QJsonObject& root, bool respectSafe) {
   masterDb_ = std::clamp(root.value("masterDb").toDouble(0), -60.0, 10.0); masterRel_ = std::clamp(root.value("masterRel").toDouble(100), 10.0, 2000.0); { const QJsonObject pg = root.value("program").toObject(); const QJsonArray eq = pg.value("eq").toArray(); for (int b = 0; b < am::MasterChain::kBands; ++b) { const QJsonObject e = b < eq.size() ? eq[b].toObject() : QJsonObject(); mp_.eq[b] = am::dsp::EqBand{static_cast<FilterType>(std::clamp(e.value("type").toInt(0), 0, 6)), std::clamp(e.value("freq").toDouble(kIsoCentres[b]), 10.0, 24000.0), std::clamp(e.value("q").toDouble(1.41), 0.1, 36.0), std::clamp(e.value("gain").toDouble(0), -24.0, 24.0)}; } mp_.on = false; if (pg.contains("mastering")) { QVariantMap mm = pg.value("mastering").toObject().toVariantMap(); setMastering(mm); } mp_.eqOn = pg.value("eqOn").toBool(true); pushMaster(); emit masterChainChanged(); } masterLim_ = root.value("masterLim").toBool(true); masterCeil_ = std::clamp(root.value("masterCeil").toDouble(-0.5), -12.0, 0.0);
   width_ = std::clamp(root.value("width").toDouble(1.0), 0.0, 2.0); autoOn_ = root.value("autoLevelOn").toBool(); autoTarget_ = std::clamp(root.value("autoLevelTarget").toDouble(-16), -30.0, -6.0); autoMax_ = std::clamp(root.value("autoLevelMax").toDouble(12), 0.0, 24.0);
   if (root.contains("inputRoutes")) { const QJsonArray ir = root.value("inputRoutes").toArray(); for (int i = 0; i < kStrips && i < ir.size(); ++i) inRoute_[i] = cleanRoute(ir[i].toInt(i)); emit routingChanged(); }
-  if (root.contains("outputRoutes")) { const QJsonArray orr = root.value("outputRoutes").toArray(); for (int o = 0; o < kOutputs && o < orr.size(); ++o) outRoute_[o] = orr[o].toInt(0) == am::Runtime::kSrcMasterMono ? am::Runtime::kSrcMasterMono : std::clamp(orr[o].toInt(0), 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); emit routingChanged(); }
+  if (root.contains("outputRoutes")) { const QJsonArray orr = root.value("outputRoutes").toArray(); for (int o = 0; o < kOutputs && o < orr.size(); ++o) outRoute_[o] = orr[o].toInt(0) == am::Runtime::kSrcMasterMono || am::Runtime::isMixMinusSource(orr[o].toInt(0)) ? orr[o].toInt(0) : std::clamp(orr[o].toInt(0), 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); emit routingChanged(); }
   if (root.contains("amps")) { for (auto& a : ampUi_) a.clear(); for (const QJsonValue& v : root.value("amps").toArray()) { const QJsonObject a = v.toObject(); const int o = a.value("out").toInt(-1); if (o >= 0 && o < 64) { QVariantMap m = a.toVariantMap(); m.remove("out"); ampUi_[o] = m; if (rt_) rt_->setAmp(o, ampFromMap(m)); } } emit ampChanged(); }
   if (root.contains("monitor")) { const QJsonObject mo = root.value("monitor").toObject(); mon_.source = std::clamp(mo.value("source").toInt(0), 0, kBuses); mon_.db = std::clamp(mo.value("db").toDouble(0), -60.0, 10.0); mon_.sync = mo.value("sync").toBool(false); monOff_ = mon_.db - masterDb_; mon_.dim = mo.value("dim").toBool(); mon_.mono = mo.value("mono").toBool(); mon_.mute = false; emit monitorChanged(); }   // never recall a muted control room
   const QJsonArray arr = root.value("strips").toArray(); keepStrips_ = std::max(keepStrips_, std::min(kStrips, static_cast<int>(arr.size())));

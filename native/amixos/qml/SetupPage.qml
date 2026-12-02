@@ -17,6 +17,7 @@ Rectangle {
     property int step: 0
     property bool accepted: false
     property bool signature: !settings.setupDone || engine.mastering().preset === "AMFB SIGNATURE"   // the house sound: on for a new console
+    property bool openCal: false     // 1.28: FINISH opens ROOM & MIC CALIBRATION
     property bool termsAlert: false   // NEXT was pressed on TERMS without the tick: the box turns red and says why
     property string audioNote: ""
     property string licChoice: engine.license.state !== "basic" ? "key" : ""   // LICENCE: a key activated, or CONTINUE BASIC; NEXT waits for one
@@ -141,6 +142,9 @@ Rectangle {
                 ColumnLayout { spacing: 12
                     Head { text: i18n.t("Ready", i18n.lang) }
                     Body { text: Theme.product + i18n.t(" is set up. The console starts on ", i18n.lang) + settings.startPage.toUpperCase() + i18n.t("; the engine ", i18n.lang) + (engine.running ? i18n.t("is running on ", i18n.lang) + engine.backend.toUpperCase() : i18n.t("waits for START on CONNECTIONS", i18n.lang)) + i18n.t("; profile ", i18n.lang) + access.role.toUpperCase() + (access.pinIsDefault ? i18n.t(" with the default PIN", i18n.lang) : i18n.t(" with your PIN", i18n.lang)) + i18n.t("; licence ", i18n.lang) + engine.license.planName + i18n.t(".\n\nYou can run this setup again from SETTINGS or DIAGNOSTICS; FACTORY RESET wipes the console and brings it back at the next start.", i18n.lang) }
+                    RowLayout { spacing: 8   // 1.28: ROOM & MIC CALIBRATION right after the setup (one click)
+                        Btn { objectName: "setupRoomCal"; label: i18n.t("ROOM & MIC CALIBRATION", i18n.lang); on: wiz.openCal; onColor: Theme.cyan; onClicked: wiz.openCal = !wiz.openCal }
+                        Body { Layout.fillWidth: true; text: i18n.t("On: FINISH opens the calibration wizard (test sound, noise floor, room RT60, then gain, HPF, denoise and gate in one click).", i18n.lang) } }
                     Item { Layout.fillHeight: true } } } }
         RowLayout { spacing: 8
             Btn { label: i18n.t("BACK", i18n.lang); visible: wiz.step > 0; onClicked: wiz.step-- }
