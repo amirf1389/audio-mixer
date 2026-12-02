@@ -1,0 +1,12 @@
+#title AmF X1 1.0.1 Beta · Rilis Indonesia
+#lang id
+# one scene per line: shot|x,y,w,h|narration (Bahasa Indonesia). shot = a PNG from `amixos --shots DIR --lang id`; box in 1380x860 px or "-".
+boot-splash|-|Perkenalkan AmF X1 versi 1.0.1 Beta. Konsol mixer audio, kini hadir untuk kreator di Indonesia.
+home|-|Tampilan baru yang lebih sederhana. Panel datar, warna yang tenang, dan setiap halaman tetap di tempat yang sama.
+home|0,60,80,420|Semua halaman ada di bilah samping kiri: Beranda, Miks, Efek, Meter, Perutean, Setup, dan Monitor.
+io|208,206,108,38|Hubungkan kartu suara Anda, lalu tekan Deteksi Otomatis. Konsol memilih pengaturan yang aman untuk Anda.
+mixer|190,250,395,600|Di halaman Miks, setiap strip punya gain, mute, solo, meter, dan fader.
+mixer|830,250,150,600|Master dan monitor selalu di sisi kanan. Siap untuk siaran langsung, podcast, dan rekaman.
+routing|92,120,900,410|Perutean berupa grid sederhana. Satu kotak menghubungkan satu input ke satu strip.
+meter|-|Meter menampilkan level setiap kanal dan master secara berdampingan.
+setup-1|300,330,740,290|Pada peluncuran pertama, pilih bahasa Anda. Bahasa Indonesia sudah tersedia.

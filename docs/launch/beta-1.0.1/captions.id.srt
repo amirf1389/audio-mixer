@@ -1,0 +1,44 @@
+1
+00:00:00,300 --> 00:00:09,010
+AmF X1. Versi 1.0.1 Beta. Kini hadir di Indonesia.
+
+2
+00:00:09,410 --> 00:00:20,830
+Perkenalkan AmF X1 versi 1.0.1 Beta. Konsol mixer audio, kini hadir untuk kreator di Indonesia.
+
+3
+00:00:21,230 --> 00:00:30,980
+Tampilan baru yang lebih sederhana. Panel datar, warna yang tenang, dan setiap halaman tetap di tempat yang sama.
+
+4
+00:00:31,380 --> 00:00:41,190
+Semua halaman ada di bilah samping kiri: Beranda, Miks, Efek, Meter, Perutean, Setup, dan Monitor.
+
+5
+00:00:41,590 --> 00:00:50,960
+Hubungkan kartu suara Anda, lalu tekan Deteksi Otomatis. Konsol memilih pengaturan yang aman untuk Anda.
+
+6
+00:00:51,360 --> 00:00:58,730
+Di halaman Miks, setiap strip punya gain, mute, solo, meter, dan fader.
+
+7
+00:00:59,130 --> 00:01:07,530
+Master dan monitor selalu di sisi kanan. Siap untuk siaran langsung, podcast, dan rekaman.
+
+8
+00:01:07,930 --> 00:01:15,560
+Perutean berupa grid sederhana. Satu kotak menghubungkan satu input ke satu strip.
+
+9
+00:01:15,960 --> 00:01:21,940
+Meter menampilkan level setiap kanal dan master secara berdampingan.
+
+10
+00:01:22,340 --> 00:01:29,920
+Pada peluncuran pertama, pilih bahasa Anda. Bahasa Indonesia sudah tersedia.
+
+11
+00:01:30,320 --> 00:01:38,950
+Ikuti beta-nya sekarang. Unduh, coba, dan kirim masukan Anda. Terima kasih.
+

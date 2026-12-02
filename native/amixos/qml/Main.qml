@@ -64,7 +64,7 @@ ApplicationWindow {
     LayoutMirroring.enabled: i18n.rtl
     Binding { target: Theme; property: "dark"; value: settings.darkTheme }
     Binding { target: Theme; property: "scheme"; value: settings.colorTheme }
-    Binding { target: Theme; property: "fluid"; value: !graphics.lowPower }    // BATTERY: solid panels, no sheen
+    Binding { target: Theme; property: "fluid"; value: !Theme.simple && !graphics.lowPower }    // BATTERY or SIMPLE: solid panels, no sheen
     Binding { target: Theme; property: "motion"; value: !graphics.lowPower }
     // THE SECTION COLOUR: the open page's group (MIX, ROUTE, METER ...) tints the aurora, the header line and the rail
     Binding { target: Theme; property: "accent"; value: { const p = root.pageById[root.current]; return p ? Theme.groupColor(p.group) : Theme.orange } }
@@ -122,7 +122,7 @@ ApplicationWindow {
         WheelHandler { acceptedModifiers: Qt.ControlModifier; enabled: !root.setupLocked; onWheel: (e) => { if (e.angleDelta.y > 0) settings.zoomIn(); else if (e.angleDelta.y < 0) settings.zoomOut(); zoomToast.show() } }
         Rectangle {   // header
             Layout.fillWidth: true; implicitHeight: 60; color: Theme.chrome
-            Songket { anchors.bottom: parent.bottom; width: parent.width; height: 7; unit: 14 }   // the songket band under the header
+            Songket { visible: !Theme.simple; anchors.bottom: parent.bottom; width: parent.width; height: 7; unit: 14 }   // the songket band under the header
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: 6; spacing: 12
                 Text { text: Theme.product.toUpperCase(); color: Theme.songket; font.family: Theme.mono; font.pixelSize: 15; font.weight: Font.Black; font.letterSpacing: 4 }

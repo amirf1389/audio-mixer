@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.0.1.0",
+   "date": "2026-12-02",
+   "title": "1.0.1.0 Beta: a fresh start, a simpler console, launching in Indonesia",
+   "items": [
+    "BETA · The version numbering starts again at 1.0.1.0 Beta: the same console and features as 1.27.2.0, under a new public beta line",
+    "NEW · SIMPLE LOOK: flat solid panels, one calm accent colour, softer corners and no header ribbon by default; the colour themes and the layout of every page are unchanged",
+    "NEW · INDONESIA LAUNCH: the beta launch video in Bahasa Indonesia (narration and subtitles), docs/launch/beta-1.0.1/"
+    ]
+   },
+  {
    "version": "1.27.2.0",
    "date": "2026-11-30",
    "title": "1.27.2.0: two wide channels per view on the phone, Spotify as a live input",

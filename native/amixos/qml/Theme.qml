@@ -57,10 +57,14 @@ QtObject {
     // themes (CHOCOLATE, OCEAN ...) keep their own surfaces; the sheen is derived from them, so every theme stays glass on top.
     property bool fluid: true
     property bool motion: true
+    // SIMPLE (1.0.1 Beta): the default look. Solid flat panels (no sheen, Main.qml turns fluid off), calmer button colours (less
+    // saturation, no gradient between top and bottom), one even corner scale, no songket ribbon under the header. Every page keeps its
+    // layout; only the surfaces get quieter. false brings the 1.27 fluid look back.
+    property bool simple: true
     readonly property int motionMs: motion ? 140 : 0
-    readonly property int radiusS: cockpit ? 2 : 6       // buttons, chips, fields
-    readonly property int radius: cockpit ? 4 : 12       // tiles and panels
-    readonly property int radiusL: cockpit ? 6 : 16      // page-level sections
+    readonly property int radiusS: cockpit ? 2 : simple ? 8 : 6       // buttons, chips, fields
+    readonly property int radius: cockpit ? 4 : simple ? 10 : 12      // tiles and panels
+    readonly property int radiusL: cockpit ? 6 : simple ? 12 : 16     // page-level sections
     readonly property color glassTop: pal ? Qt.lighter(pal.card, 1.22) : dark ? Qt.rgba(0.16, 0.18, 0.22, fluid ? 0.92 : 1) : Qt.rgba(1, 1, 1, fluid ? 0.97 : 1)
     readonly property color glassEdge: dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.16)
     readonly property var stripColors: ["#f59e0b", "#22d3ee", "#a78bfa", "#34d399", "#f472b6", "#fb923c", "#60a5fa", "#facc15"]
@@ -74,10 +78,10 @@ QtObject {
     readonly property color capMid: cockpit ? "#4f565d" : "#1c222d"
     readonly property color capBottom: cockpit ? "#62696f" : "#2a3140"
     function keyMix(c, k) { c = Qt.lighter(c, 1.0); const f = Qt.lighter(keyFace, 1.0), a = Math.min(1, c.a < 0.6 ? c.a * 2.2 : k); return Qt.rgba(f.r + (c.r - f.r) * a, f.g + (c.g - f.g) * a, f.b + (c.b - f.b) * a, 1) }
-    function harm(c) { c = Qt.lighter(c, 1.0); if (c.a < 0.6) return c; const h = c.hslHue < 0 ? 0 : c.hslHue, sat = c.hslHue < 0 ? 0 : Math.min(c.hslSaturation, dark ? 0.58 : 0.55);
+    function harm(c) { c = Qt.lighter(c, 1.0); if (c.a < 0.6) return c; const h = c.hslHue < 0 ? 0 : c.hslHue, sat = c.hslHue < 0 ? 0 : Math.min(c.hslSaturation, simple ? (dark ? 0.46 : 0.44) : dark ? 0.58 : 0.55);
         return Qt.hsla(h, sat, Math.max(dark ? 0.46 : 0.40, Math.min(dark ? 0.58 : 0.52, c.hslLightness)), c.a) }
-    function btnTop(c) { if (cockpit) { const q = Qt.lighter(c, 1.0); return q.a < 0.3 ? Qt.lighter(keyFace, 1.18) : keyMix(q, 0.42) } c = Qt.lighter(c, 1.0); if (c.a < 0.6) return Qt.rgba(c.r, c.g, c.b, Math.min(1, c.a * 1.1)); const h = harm(c); return Qt.hsla(Math.max(0, h.hslHue), Math.max(0, h.hslSaturation), Math.min(0.64, h.hslLightness + 0.02), h.a) }
-    function btnBottom(c) { if (cockpit) { const q = Qt.lighter(c, 1.0); return q.a < 0.3 ? Qt.darker(keyFace, 1.12) : keyMix(q, 0.16) } c = Qt.lighter(c, 1.0); if (c.a < 0.6) return Qt.rgba(c.r, c.g, c.b, c.a * 0.9); const h = harm(c); return Qt.hsla(Math.max(0, h.hslHue), Math.max(0, h.hslSaturation), Math.max(0.30, h.hslLightness - 0.02), h.a) }
+    function btnTop(c) { if (cockpit) { const q = Qt.lighter(c, 1.0); return q.a < 0.3 ? Qt.lighter(keyFace, 1.18) : keyMix(q, 0.42) } c = Qt.lighter(c, 1.0); if (c.a < 0.6) return Qt.rgba(c.r, c.g, c.b, Math.min(1, c.a * 1.1)); const h = harm(c); return Qt.hsla(Math.max(0, h.hslHue), Math.max(0, h.hslSaturation), Math.min(0.64, h.hslLightness + (simple ? 0 : 0.02)), h.a) }
+    function btnBottom(c) { if (cockpit) { const q = Qt.lighter(c, 1.0); return q.a < 0.3 ? Qt.darker(keyFace, 1.12) : keyMix(q, 0.16) } c = Qt.lighter(c, 1.0); if (c.a < 0.6) return Qt.rgba(c.r, c.g, c.b, c.a * 0.9); const h = harm(c); return Qt.hsla(Math.max(0, h.hslHue), Math.max(0, h.hslSaturation), Math.max(0.30, h.hslLightness - (simple ? 0 : 0.02)), h.a) }
     function ov(a) { return dark ? Qt.rgba(1, 1, 1, a) : Qt.rgba(0, 0, 0, a); }
     function groupColor(g) {
         switch (g) {
