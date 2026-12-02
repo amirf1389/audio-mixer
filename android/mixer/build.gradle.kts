@@ -23,7 +23,10 @@ android {
         minSdk = 26
         targetSdk = 35
         val build = rootProject.file("build-number.txt").readText().trim().toIntOrNull() ?: 0
-        versionCode = rootProject.file("../native/amixos/version.txt").readText().trim().split(".").map { it.toIntOrNull() ?: 0 }.let { v -> (v.getOrElse(0) { 0 }) * 1_000_000 + (v.getOrElse(1) { 0 }) * 10_000 + (v.getOrElse(2) { 0 }) * 100 + (v.getOrElse(3) { 0 }) } * 100 + build
+        // EPOCH (android/version-code-epoch.txt): added to every versionCode so that the 1.0.1.0 Beta line (a version reset) still installs over
+        // 1.27.x (versionCode 127 020 008); raise it again only on another version reset. scripts/make-update.js reads the same file.
+        val epoch = rootProject.file("version-code-epoch.txt").readText().trim().toIntOrNull() ?: 0
+        versionCode = epoch + rootProject.file("../native/amixos/version.txt").readText().trim().split(".").map { it.toIntOrNull() ?: 0 }.let { v -> (v.getOrElse(0) { 0 }) * 1_000_000 + (v.getOrElse(1) { 0 }) * 10_000 + (v.getOrElse(2) { 0 }) * 100 + (v.getOrElse(3) { 0 }) } * 100 + build
         versionName = rootProject.file("../native/amixos/version.txt").readText().trim() + " (build " + build + ")"
     }
     // RELEASE SIGNING: the same rule as :app (the key comes from the environment, never from the repository)

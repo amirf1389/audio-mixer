@@ -64,9 +64,11 @@ function build({ releases, flatUrls = false, version, base, notes = [], features
   return Object.assign({ product: 'audio-mixer', version, channel: require('./release-label').channel() || 'stable', released: now.toISOString().slice(0, 10), notes, features, files, plugins }, presets ? { presets } : {});
 }
 const androidApps = { 'android-apk': 'com.amfb.amixos', 'android-mixer-apk': 'com.amfb.amixos.mixer' };
-function androidEntry(version, build, pkg) {
+// the versionCode EPOCH (android/version-code-epoch.txt, added by both apps' build.gradle.kts): the 1.0.1.0 Beta reset stays above 1.27.x
+function versionCodeEpoch(file = path.join(ROOT, 'android', 'version-code-epoch.txt')) { try { return parseInt(fs.readFileSync(file, 'utf8').trim(), 10) || 0; } catch (_) { return 0; } }
+function androidEntry(version, build, pkg, epoch = versionCodeEpoch()) {
   const v = String(version).split('.').map(n => parseInt(n, 10) || 0);
-  const code = ((v[0] || 0) * 1000000 + (v[1] || 0) * 10000 + (v[2] || 0) * 100 + (v[3] || 0)) * 100 + build;
+  const code = epoch + ((v[0] || 0) * 1000000 + (v[1] || 0) * 10000 + (v[2] || 0) * 100 + (v[3] || 0)) * 100 + build;
   return { package: pkg, build, versionCode: code, versionName: `${version} (build ${build})` };
 }
 function presetsEntry(base, file = path.join(ROOT, 'releases', 'presets', 'presets-pack.json')) {
@@ -97,4 +99,4 @@ if (require.main === module) (async () => {
     console.log(`releases/update.json signed: version ${version}, ${Object.keys(manifest.files).length} files`);
   } catch (e) { console.error('Error: ' + e.message); process.exit(1); }
 })();
-module.exports = { build, presetsEntry, androidEntry };
+module.exports = { build, presetsEntry, androidEntry, versionCodeEpoch };
