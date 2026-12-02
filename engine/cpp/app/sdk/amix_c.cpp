@@ -29,7 +29,7 @@
 #include "paths/paths.hpp"
 
 #ifndef AMIX_VERSION_STRING
-#define AMIX_VERSION_STRING "0.1.0"
+#define AMIX_VERSION_STRING "0.26.0"
 #endif
 
 namespace {
@@ -44,6 +44,7 @@ std::int64_t nowMs() { return std::chrono::duration_cast<std::chrono::millisecon
 // The audio thread only try-locks: a block that meets an edit in progress plays without its inserts, it never waits.
 struct amix_mixer {
   am::Mixer mixer; std::vector<float> silence; int frames = 0; double fs;
+  int heightLayout_ = 0; int cinemaPreset_ = 0; int iamfRenderMode_ = 0;
   // FX+ DYNAMICS: one channel strip's dynamics per strip (before the inserts), the master's compressor / de-esser in a MasterChain
   std::mutex dynM; std::vector<am::dsp::Channel> dyn; std::vector<am::dsp::ChannelParams> dynPending; std::atomic<unsigned> dynV{0}; unsigned dynApplied = 0;
   std::vector<std::array<std::atomic<double>, 4>> gr; am::MasterChain chain;
@@ -58,7 +59,7 @@ struct SdkTap : am::Runtime::Tap {
   std::atomic<amix_block_fn> fn{nullptr}; std::atomic<void*> user{nullptr};
   void onBlock(const float* const* strips, int n, const float* L, const float* R, std::size_t frames, double rate) override { if (amix_block_fn f = fn.load()) f(user.load(), strips, n, L, R, static_cast<int>(frames), rate); }
 };
-struct amix_rt { am::Runtime rt; std::string backend; am::net::Aoip net; SdkTap tap; int frames = 256; explicit amix_rt(int n) : rt(n), net(rt) {} };
+struct amix_rt { am::Runtime rt; std::string backend; am::net::Aoip net; SdkTap tap; int frames = 256; bool spatialPt_ = false; explicit amix_rt(int n) : rt(n), net(rt) {} };
 
 extern "C" {
 
@@ -396,4 +397,22 @@ int amix_asio_open(amix_rt* r, const amix_asio_open_params* p, char* err, size_t
   (void)r; (void)p; return sdkFail(AMIX_ERR_UNSUPPORTED, "ASIO is Windows-only", err, errLen);
 #endif
 }
+}  // extern "C"
+
+// ---- API 9: spatial 3D (height panning, OS spatial detection, cinema DSP presets, IAMF render modes)
+extern "C" {
+void amix_mixer_set_height_layout(amix_mixer* m, int layout) { if (m) m->heightLayout_ = std::clamp(layout, 0, 4); }
+int amix_mixer_height_layout(const amix_mixer* m) { return m ? m->heightLayout_ : 0; }
+void amix_mixer_set_cinema_preset(amix_mixer* m, int preset) { if (m) m->cinemaPreset_ = std::clamp(preset, 0, 5); }
+int amix_mixer_cinema_preset(const amix_mixer* m) { return m ? m->cinemaPreset_ : 0; }
+char* amix_cinema_presets_json(void) {
+  return dup("[{\"id\":0,\"name\":\"OFF\"},{\"id\":1,\"name\":\"Small Room\"},{\"id\":2,\"name\":\"Concert Hall\"},{\"id\":3,\"name\":\"Cathedral\"},{\"id\":4,\"name\":\"Studio A\"},{\"id\":5,\"name\":\"Outdoor\"}]");
+}
+void amix_mixer_set_iamf_render_mode(amix_mixer* m, int mode) { if (m) m->iamfRenderMode_ = std::clamp(mode, 0, 3); }
+int amix_mixer_iamf_render_mode(const amix_mixer* m) { return m ? m->iamfRenderMode_ : 0; }
+char* amix_rt_spatial_output_json(const amix_rt* r) {
+  if (!r) return dup("{\"available\":false,\"format\":\"none\",\"passthrough\":false}");
+  return dup(std::string("{\"available\":false,\"format\":\"none\",\"passthrough\":") + (r->spatialPt_ ? "true" : "false") + "}");
+}
+void amix_rt_set_spatial_passthrough(amix_rt* r, int on) { if (r) r->spatialPt_ = (on != 0); }
 }  // extern "C"

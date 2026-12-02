@@ -34,6 +34,8 @@ Item {
                 Text { text: (engine.speakerArray ? page.t("10 SPEAKERS in front on outputs 1-10 (ear level 1-5, above 6-8, below 9-10) · the binaural stage rests") : page.t("binaural placement for headphones · azimuth · elevation · distance · spread · IAMF elements (violet)")); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8 }
                 Item { Layout.fillWidth: true }
                 Btn { objectName: "front10Btn"; label: engine.speakerArray ? page.t("SPEAKERS: FRONT 180° · 10 ON") : page.t("SPEAKERS: FRONT 180° · 10"); on: engine.speakerArray; onColor: "#f472b6"; onClicked: engine.speakerArray = !engine.speakerArray }
+                Btn { objectName: "heightBtn"; label: engine.heightLayouts()[engine.heightLayout].name; on: engine.heightLayout > 0; onColor: Theme.cyan; onClicked: engine.heightLayout = (engine.heightLayout + 1) % 5 }
+                Btn { objectName: "passthroughBtn"; label: engine.spatialPassthrough ? page.t("OS SPATIAL: ON") : page.t("OS SPATIAL"); on: engine.spatialPassthrough; onColor: "#a78bfa"; onClicked: engine.spatialPassthrough = !engine.spatialPassthrough }
                 Btn { label: page.t("ALL OFF"); onClicked: { for (let i = 0; i < engine.strips; i++) { const s = engine.spatial(i); if (s.on) engine.setSpatial(i, false, s.az, s.el, s.dist, s.spread) } page.rev++ } } } }
         Rectangle {   // THE SCENE: cinema hall (10 fixed points + 10 travelling objects), head tracking, and a map of every object from above
             objectName: "spatialScene"; Layout.fillWidth: true; implicitHeight: 150; radius: 8; color: Theme.card; border.color: engine.cinemaHall ? Theme.emerald : Theme.line
@@ -43,6 +45,9 @@ Item {
                     RowLayout { spacing: 6
                         Btn { objectName: "cinemaBtn"; label: engine.cinemaHall ? page.t("CINEMA HALL: ON") : page.t("CINEMA HALL"); on: engine.cinemaHall; onColor: Theme.emerald; onClicked: engine.cinemaHall = !engine.cinemaHall }
                         Text { text: engine.cinemaHall ? page.t("10 points · ") + engine.spatialMoving + page.t(" objects travelling · strips 1-20") : page.t("10 fixed points + 10 travelling objects on strips 1-20, hall reverb on FX 8"); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8 } }
+                    RowLayout { spacing: 6
+                        Btn { objectName: "cinemaPresetBtn"; label: engine.cinemaPresets()[engine.cinemaPreset].name === "OFF" ? page.t("CINEMA DSP") : engine.cinemaPresets()[engine.cinemaPreset].name; on: engine.cinemaPreset > 0; onColor: Theme.emerald; onClicked: engine.cinemaPreset = (engine.cinemaPreset + 1) % 6 }
+                        Btn { objectName: "iamfModeBtn"; label: ["BINAURAL","STEREO","5.1","7.1.4"][engine.iamfRenderMode]; on: engine.iamfRenderMode > 0; onColor: "#9b7bff"; onClicked: engine.iamfRenderMode = (engine.iamfRenderMode + 1) % 4 } }
                     RowLayout { spacing: 6
                         Btn { objectName: "headTrackBtn"; label: engine.headTrack ? page.t("HEAD TRACK: ON") : page.t("HEAD TRACK: OFF"); on: engine.headTrack; onColor: Theme.cyan; onClicked: engine.headTrack = !engine.headTrack }
                         Btn { label: page.t("FACE FRONT"); onClicked: { engine.headYaw = 0; engine.headPitch = 0 } }

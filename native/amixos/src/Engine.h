@@ -498,6 +498,20 @@ class Engine : public QObject {
   Q_INVOKABLE void setSpatialOrbit(int strip, double degPerSecond);         // 0 stops the object where it is
   Q_INVOKABLE QVariantList spatialScene() const;                             // every 360 object: [{strip, az, el, dist, orbit, heardAz, heardEl}]
   Q_SIGNAL void spatialMoved();
+  Q_PROPERTY(int heightLayout READ heightLayout WRITE setHeightLayout NOTIFY spatialMoved)
+  Q_PROPERTY(int cinemaPreset READ cinemaPreset WRITE setCinemaPreset NOTIFY spatialMoved)
+  Q_PROPERTY(int iamfRenderMode READ iamfRenderMode WRITE setIamfRenderMode NOTIFY spatialMoved)
+  Q_PROPERTY(bool spatialPassthrough READ spatialPassthrough WRITE setSpatialPassthrough NOTIFY spatialMoved)
+  int heightLayout() const { return settings_.value("spatial/heightLayout", 0).toInt(); }
+  void setHeightLayout(int v) { settings_.setValue("spatial/heightLayout", std::clamp(v, 0, 4)); emit spatialMoved(); }
+  int cinemaPreset() const { return settings_.value("spatial/cinemaPreset", 0).toInt(); }
+  void setCinemaPreset(int v) { settings_.setValue("spatial/cinemaPreset", std::clamp(v, 0, 5)); emit spatialMoved(); }
+  int iamfRenderMode() const { return settings_.value("spatial/iamfRenderMode", 0).toInt(); }
+  void setIamfRenderMode(int v) { settings_.setValue("spatial/iamfRenderMode", std::clamp(v, 0, 3)); emit spatialMoved(); }
+  bool spatialPassthrough() const { return settings_.value("spatial/passthrough", false).toBool(); }
+  void setSpatialPassthrough(bool on) { settings_.setValue("spatial/passthrough", on); emit spatialMoved(); }
+  Q_INVOKABLE QVariantList cinemaPresets() const { return {{QVariantMap{{"id",0},{"name","OFF"}}},{QVariantMap{{"id",1},{"name","Small Room"}}},{QVariantMap{{"id",2},{"name","Medium Hall"}}},{QVariantMap{{"id",3},{"name","Large Hall"}}},{QVariantMap{{"id",4},{"name","Cathedral"}}},{QVariantMap{{"id",5},{"name","Outdoor"}}}}; }
+  Q_INVOKABLE QVariantList heightLayouts() const { return {{QVariantMap{{"id",0},{"name","Stereo"}}},{QVariantMap{{"id",1},{"name","5.1"}}},{QVariantMap{{"id",2},{"name","7.1"}}},{QVariantMap{{"id",3},{"name","7.1.4"}}},{QVariantMap{{"id",4},{"name","9.1.6"}}}}; }
   // OUTPUT STAGE + PROFILER (SOUND CARD page): DC removal before the limiter, TPDF dither for 16 / 24-bit devices, block-time figures in telemetry
   Q_PROPERTY(bool dcBlock READ dcBlock WRITE setDcBlock NOTIFY stateChanged)
   Q_PROPERTY(int outputBits READ outputBits WRITE setOutputBits NOTIFY stateChanged)   // -1 AUTO (the device's own word length; the default), 0 float / 32-bit, 16, 24

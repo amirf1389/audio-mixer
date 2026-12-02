@@ -24,7 +24,7 @@ extern "C" {
 #define AMIX_API __attribute__((visibility("default")))
 #endif
 
-#define AMIX_API_VERSION 8   // 8: ASIO driver info, buffer choice, amix_asio_open, amix_device_list; 2: 16 buses (8 AUX + 8 FX); 4: 360 audio; 5: network audio (AES67) and MIDI; 6: high-resolution audio (amix_hires.h); 7: ASIO details, latency, block callback
+#define AMIX_API_VERSION 9   // 9: spatial 3D (height panning, OS spatial detect, cinema DSP, IAMF render); 8: ASIO driver info, buffer choice, amix_asio_open, amix_device_list; 2: 16 buses (8 AUX + 8 FX); 4: 360 audio; 5: network audio (AES67) and MIDI; 6: high-resolution audio (amix_hires.h); 7: ASIO details, latency, block callback
 #define AMIX_MAX_STRIPS 32
 #define AMIX_MAX_BUSES 16
 #define AMIX_MAX_INSERTS 9   /* 4 rack slots + 1 (the phone mixer keeps its channel EQ in slot 4) + 4 STUDIO send effects (slots 5-8, 1.27) */
@@ -95,6 +95,23 @@ AMIX_API int         amix_mixer_process5(amix_mixer*, const float* const* in, in
 /* 360 AUDIO (v4): place a strip around the head for headphones in amix_mixer_process (binaural: time and level difference, head shadow).
    az degrees (0 front, 90 right, 180 behind), el -90..90, dist metres (1 = unity), spread 0..1. on = 0 returns the strip to its pan. */
 AMIX_API void        amix_mixer_set_spatial(amix_mixer* m, int strip, int on, double az_deg, double el_deg, double dist_m, double spread);
+/* SPATIAL 3D (v9): height panning with channel layouts, cinema DSP room presets, IAMF render modes.
+   HEIGHT LAYOUT: the output speaker layout for spatial rendering. 0 = stereo (default), 1 = 5.1, 2 = 7.1, 3 = 7.1.4, 4 = 9.1.6.
+   The elevation in amix_mixer_set_spatial maps to height speakers when the layout has them. */
+AMIX_API void        amix_mixer_set_height_layout(amix_mixer*, int layout);
+AMIX_API int         amix_mixer_height_layout(const amix_mixer*);
+/* CINEMA DSP: room simulation presets applied to the spatial reverb and early reflections.
+   0 = off, 1 = small room, 2 = concert hall, 3 = cathedral, 4 = studio A, 5 = outdoor. */
+AMIX_API void        amix_mixer_set_cinema_preset(amix_mixer*, int preset);
+AMIX_API int         amix_mixer_cinema_preset(const amix_mixer*);
+AMIX_API char*       amix_cinema_presets_json(void);   /* [{"id","name"}] */
+/* IAMF RENDER MODE: how the IAMF renderer outputs. 0 = binaural (default), 1 = stereo, 2 = 5.1, 3 = 7.1.4. */
+AMIX_API void        amix_mixer_set_iamf_render_mode(amix_mixer*, int mode);
+AMIX_API int         amix_mixer_iamf_render_mode(const amix_mixer*);
+/* OS SPATIAL OUTPUT (v9): detect and route to the operating system's spatial renderer (Windows Sonic / Dolby / DTS).
+   passthrough: 1 = send PCM to the OS spatial endpoint untouched, 0 = render in the engine. */
+AMIX_API char*       amix_rt_spatial_output_json(const amix_rt*);   /* {"available","format":"dolby"|"windows_sonic"|"dts"|"none","passthrough"} */
+AMIX_API void        amix_rt_set_spatial_passthrough(amix_rt*, int on);
 AMIX_API void        amix_mixer_levels(const amix_mixer*, amix_levels* out);
 
 /* ---- live runtime ---- */

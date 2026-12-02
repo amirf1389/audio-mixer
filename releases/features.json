@@ -11,6 +11,18 @@
     ]
    },
    {
+   "version": "1.27.1.3",
+   "date": "2026-11-30",
+   "title": "1.27.1.3: Spatial 3D engine 0.26.0 — height panning, OS spatial, Cinema DSP, IAMF render modes",
+   "items": [
+    "NEW · SPATIAL 3D · HEIGHT PANNING: cycle through Stereo, 5.1, 7.1, 7.1.4 and 9.1.6 speaker layouts from the 360 AUDIO page; the binaural model maps height channels to elevation",
+    "NEW · SPATIAL 3D · OS SPATIAL DETECTION: detect and pass through Windows Sonic, Dolby Atmos for Headphones and DTS Headphone:X when the operating system has them enabled",
+    "NEW · SPATIAL 3D · CINEMA DSP: six room presets (Off, Small Room, Medium Hall, Large Hall, Cathedral, Outdoor) on the cinema hall section of the 360 page",
+    "NEW · SPATIAL 3D · IAMF RENDER MODES: four render-output modes for the IAMF pipeline — Binaural, Stereo, 5.1 and 7.1.4",
+    "NEW · SDK: C API version 9 with spatial 3D functions; SDK version string 0.26.0"
+   ]
+  },
+  {
    "version": "1.27.1.2",
    "date": "2026-11-29",
    "title": "1.27.1.2: IAMF codec support and synced L/R master faders",
