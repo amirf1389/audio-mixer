@@ -2,15 +2,30 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.28.0.0",
+   "date": "2026-12-02",
+   "title": "1.28.0.0: voice AI tools, dual-stream mixes, soundboard, room & mic calibration",
+   "items": [
+    "NEW · VOICE AI page: AI DENOISE (noise profile LEARN or a tracked floor, spectral gate up to 30 dB), DE-REVERB (late-reverb suppression from the room's RT60), AUTO-GAIN (short-term LUFS target, SLOW / FAST) and the 2-STAGE COMPRESSOR (slow leveler + fast compressor, AUTO thresholds from the measured floor and crest), each an FX+ insert in the strip's rack; our own signal processing, measured on test signals",
+    "NEW · AUTOMATION page: VOICE-CONTROLLED ducking (a voice-activity key: energy over the noise floor and a speech-like spectrum, so fans and keyboards do not duck) and GAME-AWARE ducking (the game comes down only while it is loud and you speak); CONTEXT-AWARE SCENE SWITCHING rules (program in front, a GAME capture playing, microphone silent for N s, time of day) with debounce, priority and cooldown",
+    "NEW · STREAM MIX page: DUAL-STREAM buses (a STREAM mix and a MONITOR mix, a send from every strip to each), VOICE CHAT ISOLATION (voice chat to MONITOR only), STREAM SAFE copyright mute (strips marked MEDIA leave the STREAM mix; no fingerprinting), BROADCAST DELAY 1-5 s with BLEEP / DUMP (key B, Ctrl+Shift+B anywhere) and a pluggable keyword-detector interface (no detector model ships), and a SIMD-accelerated MIX-MINUS MATRIX with routable feeds",
+    "NEW · SOUNDBOARD page: 12 pads (audio file, built-in sample or sound effect), ONE-SHOT / LOOP / HOLD, per-pad gain, keys 1-9, played on a SOUNDBOARD strip of their own; the MEDIA PLAYER gets a MEDIA strip of its own and now plays at 100 % (unity) by default",
+    "NEW · ROOM & MIC CALIBRATION: one click from the end of the setup or from SYSTEM: test sound (pink noise or sweep), noise floor, room RT60, voice level; suggests input gain, high-pass, noise reduction, de-reverb and gate and applies them to the strip in one click",
+    "NEW · FX SENDS page: HALL REVERB and SYNC DELAY return buses with a send per strip, and ROBOT / HIGH / DEEP voice presets (new ROBOT VOICE effect, the PITCH SHIFTER)",
+    "NEW · PRESENCE (optional, off by default, needs a build with camera support): local motion and face-colour check of tiny frames that are never stored or sent; mutes the microphone when you leave",
+    "DOC · docs/virtual-driver.md: how the console would talk to a WaveRT virtual endpoint, and the virtual-cable / WASAPI loopback paths used today (no kernel driver is built)"
+   ]
+  },
+  {
    "version": "1.27.2.0",
    "date": "2026-11-30",
    "title": "1.27.2.0: two wide channels per view on the phone, Spotify as a live input",
    "items": [
     "NEW · PHONE MIXER upright: two channel strips per view instead of four, wider strips, taller faders and a larger INFO line; swipe to the next page of two channels (the scroll stops on a page); the INFO line above the fader and the bottom bar are kept; on its side and on a tablet more channels stay across",
     "NEW · SPOTIFY (media player) as a player strip source: now playing title and artist and PREV / PLAY/PAUSE / NEXT through Android's own media session (notification access, as on the PLAY page), the sound through Android's playback capture; when Spotify does not allow capture the strip says so (control only) and its fader sets the phone's media volume; live only, the recorder refuses while it is on a strip; no Spotify SDK"
-    ]
-   },
-   {
+   ]
+  },
+  {
    "version": "1.27.1.2",
    "date": "2026-11-29",
    "title": "1.27.1.2: IAMF codec support and synced L/R master faders",
