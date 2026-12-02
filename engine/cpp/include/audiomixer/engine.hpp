@@ -21,6 +21,7 @@
 #include "audiomixer/classify.hpp"
 #include "audiomixer/ducker.hpp"
 #include "audiomixer/loudness_ride.hpp"
+#include "audiomixer/spectral.hpp"
 
 namespace am {
 
@@ -196,7 +197,9 @@ class Mixer {
   double automixGainDb(int strip) const;
   // DUCKER · VOICE OVER MUSIC (audiomixer/ducker.hpp): role 1 = KEY (its input opens the ducker, it gets the voice lift), 2 = TARGET
   // (lowered by the depth), 0 = neither. The gain is applied to the post-fader signal sample by sample (meters and post sends follow).
-  void setDucker(const DuckParams& p) { duck_.set(p, fs_); }
+  void setDucker(const DuckParams& p) { duck_.set(p, fs_); spec::VadParams v; v.sensitivity = p.vadSensitivity; v.hangMs = std::max(150.0, p.holdMs); vad_.set(v); if (!p.vad) vad_.reset(); }
+  bool duckVoice() const { return vad_.active(); }
+  bool duckGameLoud() const { return duck_.gameLoud(); }   // VOICE-CONTROLLED ducking: the key's voice activity now
   const DuckParams& ducker() const { return duck_.params(); }
   void setDuckRole(int strip, int role);
   int duckRole(int strip) const { return strip >= 0 && strip < n_ ? duckRole_[static_cast<std::size_t>(strip)] : 0; }
@@ -255,7 +258,7 @@ class Mixer {
   double width_ = 1.0;   // master stereo width
   static double clampLim(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
   bool autoOn_ = false; double autoTarget_ = -16, autoMax_ = 12, autoDb_ = 0, autoSec_ = 0, autoMin_ = -12, autoUp_ = 1, autoDown_ = 6; int rideN_ = 0; int automixN_ = 0;
-  Ducker duck_; std::vector<unsigned char> duckRole_; bool duckAny_ = false; bool anaOn_ = false; std::vector<ChannelFeatures> ana_;
+  Ducker duck_; spec::Vad vad_; std::vector<unsigned char> duckRole_; bool duckAny_ = false; bool anaOn_ = false; std::vector<ChannelFeatures> ana_;
   bool analog_ = false; int outBits_ = 0; bool dcOn_ = false; double dcX_[2] = {0, 0}, dcY_[2] = {0, 0}; std::uint32_t rng_ = 0x2545F491u;
   bool limOn_ = false; double limCeil_, limGain_ = 1, limReleaseMs_ = 100, limGrDb_ = 0;
   bool tpOn_ = false; TruePeak4x tpL_, tpR_; double tpPrevNeed_ = 1;   // the true-peak detector of the master limiter (FAST)

@@ -46,7 +46,7 @@ std::unique_ptr<Backend> createBackend(const std::string& name) {
   return nullptr;
 }
 
-enum Op { kGain, kPan, kMute, kSolo, kMaster, kLimiter, kClipDb, kClear, kEq, kDelay, kPolarity, kXover, kChLimiter, kComp, kGate, kSend, kBusLevel, kBusMute, kBusReturn, kMonitor, kInRoute, kOutRoute, kTrim, kPeakHold, kBusFx, kWidth, kAutomix, kAutoLevel, kOutBits, kProfReset, kDcBlock, kAnalogCh, kSpatial, kMasterFx, kAutoPol, kAmp, kAmpEq, kOutTrim, kFast, kDuck, kDuckRole, kAnalysis, kRide, kRideTouch, kAutoLimits, kMonDual, kMonEqOn, kMonEqF, kDeess };
+enum Op { kGain, kPan, kMute, kSolo, kMaster, kLimiter, kClipDb, kClear, kEq, kDelay, kPolarity, kXover, kChLimiter, kComp, kGate, kSend, kBusLevel, kBusMute, kBusReturn, kMonitor, kInRoute, kOutRoute, kTrim, kPeakHold, kBusFx, kWidth, kAutomix, kAutoLevel, kOutBits, kProfReset, kDcBlock, kAnalogCh, kSpatial, kMasterFx, kAutoPol, kAmp, kAmpEq, kOutTrim, kFast, kDuck, kDuck2, kOpMixMinus, kDuckRole, kAnalysis, kRide, kRideTouch, kAutoLimits, kMonDual, kMonEqOn, kMonEqF, kDeess };
 
 Runtime::Runtime(int strips) : mixer_(strips, 48000) { std::memset(&pub_, 0, sizeof pub_); }
 Runtime::~Runtime() { stop(); backend_.reset(); }   // the backend (and its threads) goes before the buffers its callback writes into
@@ -69,6 +69,8 @@ bool Runtime::open(const DeviceConfig& cfg, std::string& err) {
   for (int o = 0; o < kMaxOutputs; ++o) outRoute_[o] = defaultOutputSource(o);
   ch_.assign(static_cast<std::size_t>(mixer_.strips()), dsp::Channel(cfg.sampleRate)); chBuf_.assign(ch_.size(), std::vector<float>(n, 0.0f)); sumBuf_.assign(n, 0.0f);
   busBuf_.assign(2 * kMaxBuses, std::vector<float>(n, 0.0f)); mono_.assign(n, 0.0f);
+  intBuf_.assign(kIntInputs, std::vector<float>(n, 0.0f)); mm_.prepare(n); mmBuf_.assign(kMixMinus, std::vector<float>(n, 0.0f)); mmUsed_ = false;
+  for (int k = 0; k < kMixMinus; ++k) { mmStrip_[k] = -1; mmGain_[k] = 1.f; }
   for (int o = 0; o < kMaxOutputs; ++o) { amp_[o].prepare(cfg.sampleRate); amp_[o].set(ampUi_[o]); }   // the delay lines sized at the device rate, the settings kept
   for (int k = 0; k < kMonBands; ++k) {   // the monitor analysis: one-octave band passes (RBJ, 0 dB peak) at the device rate
     dsp::Biquad& b = monAna_[k]; b.reset(); const double f = monitorBandHz(k); if (f >= cfg.sampleRate * 0.45) { b.b0 = b.b1 = b.b2 = b.a1 = b.a2 = 0; monBand_[k] = 0; continue; }
@@ -128,8 +130,8 @@ void Runtime::setSend(int s, int b, double db, bool pre) { Cmd c{kSend, s, db, p
 void Runtime::setBusLevel(int b, double db) { post({kBusLevel, b, db, 0, 0}); }
 void Runtime::setBusMute(int b, bool on) { post({kBusMute, b, on ? 1.0 : 0.0, 0, 0}); }
 void Runtime::setBusReturn(int b, double db) { post({kBusReturn, b, db, 0, 0}); }
-void Runtime::setInputRoute(int strip, int input) { if (strip < 0 || strip >= kMaxStrips) return; post({kInRoute, strip, 0, 0, 0, ((input >= kNetInBase && input < kNetInBase + kNetInputs) || isAppInput(input)) ? input : std::max(-1, std::min(kNetInBase - 1, input))}); }
-void Runtime::setOutputRoute(int out, int source) { if (out < 0 || out >= kMaxOutputs) return; post({kOutRoute, out, 0, 0, 0, source == kSrcMasterMono ? source : std::max(0, std::min(kSrcBus0L + 2 * kMaxBuses - 1, source))}); }
+void Runtime::setInputRoute(int strip, int input) { if (strip < 0 || strip >= kMaxStrips) return; post({kInRoute, strip, 0, 0, 0, ((input >= kNetInBase && input < kNetInBase + kNetInputs) || isAppInput(input) || isIntInput(input)) ? input : std::max(-1, std::min(kNetInBase - 1, input))}); }
+void Runtime::setOutputRoute(int out, int source) { if (out < 0 || out >= kMaxOutputs) return; post({kOutRoute, out, 0, 0, 0, source == kSrcMasterMono || isMixMinusSource(source) ? source : std::max(0, std::min(kSrcBus0L + 2 * kMaxBuses - 1, source))}); }
 void Runtime::setAmp(int out, const AmpParams& p) {
   if (out < 0 || out >= kMaxOutputs) return;
   ampUi_[out] = p;
@@ -162,7 +164,8 @@ void Runtime::runStrip(int s, std::size_t frames) {   // one strip's trim, chann
 }
 void Runtime::resetProfiler() { post({kProfReset, 0, 0, 0, 0}); }
 void Runtime::setAutomix(int s, bool on, double w) { post({kAutomix, s, on ? 1.0 : 0.0, w, 0}); }
-void Runtime::setDucker(const DuckParams& p) { Cmd c{kDuck, p.on ? 1 : 0, p.thresholdDb, p.depthDb, p.attackMs}; c.w = p.holdMs; c.v = p.releaseMs; c.u = p.liftDb; post(c); }
+void Runtime::setDucker(const DuckParams& p) { Cmd c{kDuck, p.on ? 1 : 0, p.thresholdDb, p.depthDb, p.attackMs}; c.w = p.holdMs; c.v = p.releaseMs; c.u = p.liftDb; Cmd d{kDuck2, (p.vad ? 1 : 0) | (p.gameAware ? 2 : 0), p.gameDb, p.vadSensitivity, 0}; post(c); post(d); }
+void Runtime::setMixMinus(int member, int strip, double db) { if (member < 0 || member >= kMixMinus) return; post({kOpMixMinus, member, db, 0, 0, strip < 0 || strip >= kMaxStrips ? -1 : strip}); }
 void Runtime::setDuckRole(int s, int role) { post({kDuckRole, s, static_cast<double>(role), 0, 0}); }
 void Runtime::startAnalysis() { anaReady_.store(false, std::memory_order_release); post({kAnalysis, 1, 0, 0, 0}); }
 void Runtime::stopAnalysis() { post({kAnalysis, 0, 0, 0, 0}); }
@@ -239,7 +242,7 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
       case kMonEqOn: monEqOn_ = c.b != 0; if (!monEqOn_) for (auto& f : monEq_) { f[0].reset(); f[1].reset(); } break;
       case kMonEqF: monEqGain_[c.a] = c.z; for (int k = 0; k < 2; ++k) monEq_[c.a][k].design(std::fabs(c.z) < 0.05 ? dsp::FilterType::Off : dsp::FilterType::Peaking, mixer_.sampleRate(), c.x, c.y, c.z); break;
       case kInRoute: inRoute_[c.a] = c.b; break;
-      case kOutRoute: outRoute_[c.a] = c.b; break;
+      case kOutRoute: outRoute_[c.a] = c.b; mmUsed_ = false; for (int o = 0; o < kMaxOutputs; ++o) mmUsed_ = mmUsed_ || isMixMinusSource(outRoute_[o]); break;
       case kAmp: if (c.a >= 0 && c.a < kMaxOutputs) { AmpParams p; p.on = c.b & 1; p.mute = c.b & 2; p.invert = c.b & 4; p.limitOn = c.b & 8; p.hpOrder = (c.b >> 4) & 15; p.lpOrder = (c.b >> 8) & 15;
         p.type = static_cast<dsp::XoverType>((c.b >> 12) & 3); p.gainDb = c.x; p.delayMs = c.y; p.hpHz = c.z; p.lpHz = c.w; p.limitDb = c.v; p.releaseMs = c.u;
         for (int b = 0; b < AmpParams::kBands; ++b) { p.eq[b] = amp_[c.a].params().eq[b]; }
@@ -251,6 +254,8 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
       case kWidth: mixer_.setWidth(c.x); break;
       case kAutomix: mixer_.setAutomix(c.a, c.x != 0, c.y); break;
       case kDuck: { DuckParams p; p.on = c.a != 0; p.thresholdDb = c.x; p.depthDb = c.y; p.attackMs = c.z; p.holdMs = c.w; p.releaseMs = c.v; p.liftDb = c.u; mixer_.setDucker(p); } break;
+      case kDuck2: { DuckParams p = mixer_.ducker(); p.vad = (c.a & 1) != 0; p.gameAware = (c.a & 2) != 0; p.gameDb = c.x; p.vadSensitivity = c.y; mixer_.setDucker(p); } break;
+      case kOpMixMinus: mmStrip_[c.a] = c.b; mmGain_[c.a] = c.x <= -60 ? 0.f : static_cast<float>(std::pow(10.0, std::min(c.x, 10.0) / 20.0)); break;
       case kDuckRole: mixer_.setDuckRole(c.a, static_cast<int>(c.x)); break;
       case kAnalysis: mixer_.setAnalysis(c.a != 0); if (c.a == 0) anaReady_.store(true, std::memory_order_release); break;
       case kAutoPol: if (c.a >= 0 && c.a < kMaxStrips) { autoPol_[c.a] = c.x != 0; apXY_[c.a] = apXX_[c.a] = apYY_[c.a] = apBad_[c.a] = apHold_[c.a] = apCorr_[c.a] = 0; } break;
@@ -273,6 +278,9 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
   if (netIn) { float* nb[kNetInputs]; for (int k = 0; k < kNetInputs; ++k) nb[k] = netBuf_[static_cast<std::size_t>(k)].data(); netIn->pull(nb, kNetInputs, frames, mixer_.sampleRate()); }
   NetInput* appIn = appIn_.load();
   if (appIn) { float* ab[kAppInputs]; for (int k = 0; k < kAppInputs; ++k) ab[k] = appBuf_[static_cast<std::size_t>(k)].data(); appIn->pull(ab, kAppInputs, frames, mixer_.sampleRate()); }
+  bool intOn[kIntSlots] = {};   // 1.28 the console's own players on strips of their own
+  for (int k = 0; k < kIntSlots; ++k) if (ExtraSource* is = intSrc_[k].load()) { intOn[k] = true; float* l = intBuf_[static_cast<std::size_t>(3 * k)].data(); float* r = intBuf_[static_cast<std::size_t>(3 * k + 1)].data(); float* m = intBuf_[static_cast<std::size_t>(3 * k + 2)].data();
+    is->render(l, r, frames, mixer_.sampleRate()); for (std::size_t i = 0; i < frames; ++i) m[i] = 0.5f * (l[i] + r[i]); }
   if (nIn_ >= 2 && in && in[0] && in[1]) {   // ONE VOICE: are the device's inputs 1 and 2 the same signal? (half-second windows)
     for (std::size_t i = 0; i < frames; ++i) { const double a = in[0][i], b = in[1][i]; dAB_ += a * b; dAA_ += a * a; dBB_ += b * b; }
     dN_ += frames;
@@ -287,7 +295,8 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
   const int tapRaw = tapRaw_.load(std::memory_order_relaxed); const float* rawIn = nullptr; int nJobs = 0;
   for (int s = 0; s < mixer_.strips(); ++s) {
     const int src = inRoute_[s];
-    ins[s] = isAppInput(src) ? (appIn ? appBuf_[static_cast<std::size_t>(src - kAppInBase)].data() : silence_.data())
+    ins[s] = isIntInput(src) ? (intOn[(src - kIntInBase) / 3] ? intBuf_[static_cast<std::size_t>(src - kIntInBase)].data() : silence_.data())
+           : isAppInput(src) ? (appIn ? appBuf_[static_cast<std::size_t>(src - kAppInBase)].data() : silence_.data())
            : (src >= kNetInBase && src < kNetInBase + kNetInputs) ? (netIn ? netBuf_[static_cast<std::size_t>(src - kNetInBase)].data() : silence_.data())
            : (src >= 0 && src < nIn_ && in && in[src]) ? in[src] : silence_.data();
     if (s == tapRaw) rawIn = ins[s];
@@ -339,6 +348,11 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
       }
     }
   }
+  if (mmUsed_) {   // 1.28 MIX-MINUS: every member's feed is the others' sum (one sum, one subtraction per member)
+    const float* mi[kMixMinus]; float* mo[kMixMinus];
+    for (int k = 0; k < kMixMinus; ++k) { const int st = mmStrip_[k]; mi[k] = st >= 0 && st < mixer_.strips() && ins[st] != silence_.data() ? ins[st] : nullptr; mo[k] = mmBuf_[static_cast<std::size_t>(k)].data(); }
+    mm_.process(mi, mmGain_, kMixMinus, mo, frames);
+  }
   float* busOut[2 * kMaxBuses]; for (int k = 0; k < 2 * kMaxBuses; ++k) busOut[k] = busBuf_[static_cast<std::size_t>(k)].data();
   ExtraSource* ext = extra_.load();
   if (ext) { ext->render(extL_.data(), extR_.data(), frames, mixer_.sampleRate()); }
@@ -382,6 +396,7 @@ void Runtime::onBlock(const float* const* in, float* const* out, std::size_t fra
     if (src == kSrcMasterL) from = left_.data(); else if (src == kSrcMasterR) from = right_.data();
     else if (src == kSrcMonL) from = monL_.data(); else if (src == kSrcMonR) from = monR_.data();
     else if (src >= kSrcBus0L && src - kSrcBus0L < 2 * kMaxBuses) from = busOut[src - kSrcBus0L];
+    else if (isMixMinusSource(src) && mmUsed_) from = mmBuf_[static_cast<std::size_t>(src - kSrcMixMinus0)].data();
     else if (src == kSrcMasterMono && mono_.size() >= frames) { for (std::size_t i = 0; i < frames; ++i) mono_[i] = 0.5f * (left_[i] + right_[i]); from = mono_.data(); }
     if (from) std::memcpy(out[c], from, frames * sizeof(float)); else std::memset(out[c], 0, frames * sizeof(float));
     if (c < kMaxOutputs) amp_[c].process(out[c], static_cast<int>(frames));   // the amplifier stage (off = untouched)
@@ -397,7 +412,7 @@ void Runtime::publish() {
   for (int i = 0; i < mixer_.strips(); ++i) { const MeterState& m = mixer_.strip(i).meter.state(); const std::size_t k = static_cast<std::size_t>(i); s.strips[i] = {m.pk, m.rms, m.hold, m.clipN, k < ch_.size() ? ch_[k].compressor().gainReductionDb() : 0.0, k < ch_.size() ? ch_[k].gate().gainDb() : 0.0, mixer_.strip(i).inPk, mixer_.automixGainDb(i), apCorr_[i], k < ch_.size() && ch_[k].params().polarityInvert, 0.0, 0.0, -120.0, false}; const LoudRide& rd = mixer_.ride(i); s.strips[i].rideDb = rd.rideDb(); s.strips[i].rideGateDb = rd.gateDb(); s.strips[i].rideLufs = rd.shortTerm(); s.strips[i].rideSusp = rd.suspended(); }
   for (int c = 0; c < 2; ++c) { const MeterState& m = mixer_.masterMeter(c); s.master[c] = {m.pk, m.rms, m.hold, m.clipN, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0, 0.0, -120.0, false}; }
   for (int k = 0; k < kMaxBuses; ++k) { const MeterState& m = mixer_.bus(k).meter.state(); s.buses[k] = {m.pk, m.rms, m.hold, m.clipN, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0, 0.0, -120.0, false}; }
-  s.momentary = mixer_.loudness().momentary(); s.shortTerm = mixer_.loudness().shortTerm(); s.integrated = mixer_.loudness().integrated(); s.lra = mixer_.loudness().range(); s.truePeak = mixer_.loudness().truePeak(); s.autoLevelDb = mixer_.autoLevelGainDb(); s.duckGrDb = mixer_.duckGainDb();
+  s.momentary = mixer_.loudness().momentary(); s.shortTerm = mixer_.loudness().shortTerm(); s.integrated = mixer_.loudness().integrated(); s.lra = mixer_.loudness().range(); s.truePeak = mixer_.loudness().truePeak(); s.autoLevelDb = mixer_.autoLevelGainDb(); s.duckGrDb = mixer_.duckGainDb(); s.duckVoice = mixer_.duckVoice(); s.duckGameLoud = mixer_.duckGameLoud();
   s.monitorPk[0] = monPk_[0]; s.monitorPk[1] = monPk_[1];
   for (int k = 0; k < kMonBands; ++k) s.monitorBandDb[k] = monBand_[k] > 1e-14 ? 10.0 * std::log10(monBand_[k]) : -140.0;
   for (int o = 0; o < kMaxOutputs; ++o) { s.ampPk[o] = amp_[o].peak(); s.ampGrDb[o] = amp_[o].gainReductionDb(); }

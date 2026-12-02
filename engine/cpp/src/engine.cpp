@@ -206,7 +206,7 @@ S16Snapshot S16Meter::snapshot() {
 // ───────── mixer ─────────
 Mixer::Mixer(int strips, double sampleRate)
     : n_(std::max(1, std::min(strips, kMaxStrips))), fs_(sampleRate), strips_(static_cast<std::size_t>(n_)), limCeil_(linOf(-0.5)), master_{Meter(clip_), Meter(clip_)}, loudness_(sampleRate) {
-  duckRole_.assign(static_cast<std::size_t>(n_), 0); ana_.resize(static_cast<std::size_t>(n_)); for (auto& a : ana_) a.reset(fs_); duck_.set(DuckParams{}, fs_);
+  duckRole_.assign(static_cast<std::size_t>(n_), 0); ana_.resize(static_cast<std::size_t>(n_)); for (auto& a : ana_) a.reset(fs_); duck_.set(DuckParams{}, fs_); vad_.prepare(fs_);
   double pre[5], hp[5]; kWeightCoeffs(fs_, pre, hp); for (auto& st : strips_) st.ride.prepare(fs_, pre, hp); }
 void Mixer::setRide(int s, const RideParams& p) { if (s < 0 || s >= n_) return; strips_[static_cast<std::size_t>(s)].ride.set(p); rideN_ = 0; for (const auto& st : strips_) rideN_ += st.ride.active() ? 1 : 0; }
 void Mixer::rideTouch(int s, double sec) { if (s >= 0 && s < n_) strips_[static_cast<std::size_t>(s)].ride.touch(sec); }
@@ -312,6 +312,19 @@ void Mixer::process(const float* const* in, std::size_t frames, float* outL, flo
       for (std::size_t i = 0; i < n; ++i) duckG[i] = 0.0f;   // the loudest unmuted key's input, sample by sample
       for (int s = 0; s < n_; ++s) { if (duckRole_[static_cast<std::size_t>(s)] != 1 || strips_[static_cast<std::size_t>(s)].mute || !in[s] || (idle && idle[s])) continue;
         const float* x = in[s] + done; for (std::size_t i = 0; i < n; ++i) { const float a = std::fabs(x[i]); if (a > duckG[i]) duckG[i] = a; } }
+      const DuckParams& dp = duck_.params();
+      if (dp.vad) {   // VOICE-CONTROLLED: the keys' sum through the voice-activity detector; the key "level" is then 1 while a voice is active
+        static thread_local float keySum[kChunk]; for (std::size_t i = 0; i < n; ++i) keySum[i] = 0.0f;
+        for (int s = 0; s < n_; ++s) { if (duckRole_[static_cast<std::size_t>(s)] != 1 || strips_[static_cast<std::size_t>(s)].mute || !in[s] || (idle && idle[s])) continue;
+          const float* x = in[s] + done; for (std::size_t i = 0; i < n; ++i) keySum[i] += x[i]; }
+        for (std::size_t i = 0; i < n; ++i) { vad_.push(keySum[i]); duckG[i] = vad_.active() ? 1.0f : 0.0f; }
+      }
+      if (dp.gameAware) {   // GAME-AWARE: the loudest target's own input, sample by sample
+        static thread_local float tg[kChunk]; for (std::size_t i = 0; i < n; ++i) tg[i] = 0.0f;
+        for (int s = 0; s < n_; ++s) { if (duckRole_[static_cast<std::size_t>(s)] != 2 || !in[s] || (idle && idle[s])) continue;
+          const float* x = in[s] + done; for (std::size_t i = 0; i < n; ++i) { const float a = std::fabs(x[i]); if (a > tg[i]) tg[i] = a; } }
+        for (std::size_t i = 0; i < n; ++i) { duckG[i] = static_cast<float>(duck_.process(duckG[i], tg[i])); liftG[i] = static_cast<float>(duck_.lift()); }
+      } else
       for (std::size_t i = 0; i < n; ++i) { duckG[i] = static_cast<float>(duck_.process(duckG[i])); liftG[i] = static_cast<float>(duck_.lift()); }
     }
     if (anaOn_) for (int s = 0; s < n_; ++s) { const bool live = in[s] && !(idle && idle[s]); const int p = s ^ 1; const bool pl = p < n_ && in[p] && !(idle && idle[p]);

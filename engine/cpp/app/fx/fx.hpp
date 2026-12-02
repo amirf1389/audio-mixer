@@ -598,4 +598,43 @@ class DeHiss final : public Effect {
   std::uint16_t rev_[kN] = {}; int pos_ = 0, learnFrames_ = 0; bool learning_ = false, primed_ = false;
   std::atomic<float> red_{0};
 };
+// ── 1.28 VOICE TOOLS (fx_voice.cpp): the spectral denoiser, auto-gain, 2-stage compressor, robot voice and broadcast delay as FX+ effects ──
+// AI DENOISE: NOISE REDUCTION + DE-REVERB in the frequency domain (audiomixer/spectral.hpp). LEARN (switch it on during a pause, off when the
+// noise has been heard: the profile is kept); without a learned profile the floor is tracked. REDUCE (0 .. 30 dB), SENSITIVITY, DE-REVERB
+// (share of the predicted late tail), ROOM RT60 (0.2 .. 3 s, from the ROOM & MIC CALIBRATION), OUTPUT. 10.7 ms latency (512 samples at
+// 48 kHz, reported to the host). Signal processing, not a neural network: the name says what it does for the user, the help says how.
+class AiDenoise final : public Simple { public: explicit AiDenoise(double fs); const char* kind() const override { return "aidenoise"; } const char* name() const override { return "AI DENOISE"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void setSampleRate(double fs) override; void process(float* L, float* R, std::size_t n) override;
+  std::uint32_t latencySamples() const override; double reductionDb() const { return red_.load(); } bool learned() const { return learned_.load(); }
+ protected: int count() const override { return 6; } const char* knobId(int i) const override { static const char* k[] = {"learn", "reduce", "sense", "dereverb", "rt60", "out"}; return k[i]; } const char* knobTitle(int i) const override { static const char* k[] = {"LEARN", "REDUCE", "SENSITIVITY", "DE-REVERB", "ROOM RT60", "OUTPUT"}; return k[i]; } double knobDef(int i) const override { static const double d[] = {0, 0.6, 0.5, 0, 0.1429, 0.5}; return d[i]; }
+ private: void prepare(); std::shared_ptr<struct DenoisePair> d_; bool wasLearning_ = false; std::atomic<double> red_{0}; std::atomic<bool> learned_{false}; };
+// AUTO-GAIN: the channel's short-term loudness (LUFS, 3 s) steered to TARGET at SLOW (1 / 3 dB/s) or FAST (6 / 12 dB/s), within RANGE,
+// holding under the GATE (audiomixer/voice_dyn.hpp). Stereo linked: both sides get the same gain.
+class AutoGainFx final : public Simple { public: explicit AutoGainFx(double fs); const char* kind() const override { return "autogain"; } const char* name() const override { return "AUTO-GAIN"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void setSampleRate(double fs) override; void process(float* L, float* R, std::size_t n) override;
+  double gainDb() const { return gain_.load(); } double lufs() const { return lufs_.load(); }
+ protected: int count() const override { return 4; } const char* knobId(int i) const override { static const char* k[] = {"target", "speed", "range", "gate"}; return k[i]; } const char* knobTitle(int i) const override { static const char* k[] = {"TARGET", "SPEED", "RANGE", "GATE"}; return k[i]; } double knobDef(int i) const override { static const double d[] = {0.6, 0, 0.625, 0.5}; return d[i]; }
+ private: std::shared_ptr<struct AutoGainState> g_; std::atomic<double> gain_{0}, lufs_{-120}; };
+// 2-STAGE COMP: a slow LEVELER (stage 1, RMS to TARGET within RANGE) then the console's fast compressor (stage 2: THRESHOLD, RATIO).
+// MODE AUTO sets the leveler's gate from the measured noise floor and stage 2's threshold from the measured level and crest.
+class TwoStageFx final : public Simple { public: explicit TwoStageFx(double fs); const char* kind() const override { return "twostage"; } const char* name() const override { return "2-STAGE COMP"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void setSampleRate(double fs) override; void process(float* L, float* R, std::size_t n) override;
+  double levelerDb() const { return lev_.load(); } double compGrDb() const { return gr_.load(); } double thresholdDb() const { return thr_.load(); }
+ protected: int count() const override { return 6; } const char* knobId(int i) const override { static const char* k[] = {"mode", "target", "range", "thresh", "ratio", "out"}; return k[i]; } const char* knobTitle(int i) const override { static const char* k[] = {"MODE", "TARGET", "RANGE", "THRESHOLD", "RATIO", "OUTPUT"}; return k[i]; } double knobDef(int i) const override { static const double d[] = {1, 0.6154, 0.5, 0.65, 0.1579, 0.5}; return d[i]; }
+ private: std::shared_ptr<struct TwoStageState> s_; std::atomic<double> lev_{0}, gr_{0}, thr_{-14}; };
+// ROBOT VOICE: a ring modulator at PITCH (30 .. 300 Hz) and a metallic comb tuned to the same pitch (METAL = its feedback), with TONE
+// (a low-pass) and MIX. A voice preset; the PITCH SHIFTER gives the HIGH / DEEP presets.
+class Robot final : public Simple { public: explicit Robot(double fs); const char* kind() const override { return "robot"; } const char* name() const override { return "ROBOT VOICE"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void process(float* L, float* R, std::size_t n) override;
+ protected: int count() const override { return 3; } const char* knobId(int i) const override { static const char* k[] = {"pitch", "metal", "tone"}; return k[i]; } const char* knobTitle(int i) const override { static const char* k[] = {"PITCH", "METAL", "TONE"}; return k[i]; } double knobDef(int i) const override { static const double d[] = {0.26, 0.6, 0.7}; return d[i]; }
+ private: static constexpr int kComb = 2048; float comb_[2][kComb] = {}; int w_ = 0; double ph_ = 0, lp_[2] = {0, 0}; };
+// BROADCAST DELAY: the feed is held DELAY seconds (1 .. 5) so a BLEEP or a DUMP can land before it is on air (audiomixer/stream_mix.hpp).
+// BLEEP covers BACK seconds of what is waiting and AHEAD seconds of what comes; DUMP covers everything waiting. SOUND: tone or silence.
+// The delay is not reported as plug-in latency (the other channels must not wait for it): it is meant for the STREAM feed.
+class AirDelayFx final : public Simple { public: explicit AirDelayFx(double fs); const char* kind() const override { return "airdelay"; } const char* name() const override { return "BROADCAST DELAY"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void setSampleRate(double fs) override; void process(float* L, float* R, std::size_t n) override;
+  void set(const std::string& id, double v) override;
+  double bleep(); double dump(); long bleepedSamples() const; double delaySec() const;
+ protected: int count() const override { return 5; } const char* knobId(int i) const override { static const char* k[] = {"delay", "back", "ahead", "sound", "dump"}; return k[i]; } const char* knobTitle(int i) const override { static const char* k[] = {"DELAY", "BLEEP BACK", "BLEEP AHEAD", "SOUND", "DUMP"}; return k[i]; } double knobDef(int i) const override { static const double d[] = {0.5, 0.3333, 0.25, 0, 0}; return d[i]; }
+ private: std::shared_ptr<struct AirState> a_; };
 }  // namespace am::fx

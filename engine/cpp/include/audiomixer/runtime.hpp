@@ -19,6 +19,7 @@
 #include "audiomixer/amp.hpp"
 #include "audiomixer/dsp.hpp"
 #include "audiomixer/engine.hpp"
+#include "audiomixer/stream_mix.hpp"
 #include "audiomixer/worker_pool.hpp"
 
 namespace am {
@@ -121,6 +122,7 @@ struct Snapshot {
   double monitorBandDb[10];                  // the monitor's source mix (pre monitor EQ) in octave bands, dBFS, slow average
   double momentary, shortTerm, integrated, lra, truePeak, correlation, autoLevelDb;
   double duckGrDb;                           // DUCKER: the targets' gain now (<= 0 dB)
+  bool duckVoice, duckGameLoud;              // 1.28 DUCKER: a voice is active on the keys (VOICE-CONTROLLED), the game targets are loud (GAME-AWARE)
   std::uint64_t blocks, frames, xruns;
   double ampPk[64], ampGrDb[64];             // the amplifier stage of each output: its peak after processing and the limiter's gain reduction (dB)
   double loadPct, blockUs, maxBlockUs, jitterUs;   // DSP time of the last block as % of its duration, its microseconds, the worst since start, the period jitter
@@ -269,6 +271,19 @@ class Runtime {
   static constexpr int kAppInBase = 272, kAppSlots = 8, kAppInputs = 3 * kAppSlots;
   static bool isAppInput(int input) { return input >= kAppInBase && input < kAppInBase + kAppInputs; }
   void setAppInput(NetInput* n) { appIn_.store(n); }
+  // 1.28 MIX-MINUS MATRIX (stream_mix.hpp): up to kMixMinus members; output source kSrcMixMinus0 + k carries every member but member k
+  // (each member's strip after its trim, channel DSP and inserts, before its fader, times the member's own level). SIMD-accelerated loops.
+  static constexpr int kMixMinus = smix::MixMinus::kMax, kSrcMixMinus0 = kSrcMasterMono + 1;
+  static bool isMixMinusSource(int src) { return src >= kSrcMixMinus0 && src < kSrcMixMinus0 + kMixMinus; }
+  void setMixMinus(int member, int strip, double db);   // strip -1 = the member is unused; db -60 and below = silent in the others' feeds
+  // 1.28 INTERNAL SOURCES AS STRIPS: the console's own players (MEDIA PLAYER, SOUNDBOARD) on strips of their own. Slot k is heard by a
+  // strip routed to input kIntInBase + 3k (left), + 3k + 1 (right) or + 3k + 2 (the two as one mono channel). render() runs on the audio
+  // thread once per block whatever strips listen; the pointer must stay valid until setInternalSource(k, nullptr) has returned and a block passed.
+  static constexpr int kIntInBase = kAppInBase + kAppInputs, kIntSlots = 2, kIntInputs = 3 * kIntSlots;   // 296 .. 301
+  static constexpr int kIntMedia = 0, kIntSoundboard = 1;
+  static bool isIntInput(int input) { return input >= kIntInBase && input < kIntInBase + kIntInputs; }
+  void setInternalSource(int slot, ExtraSource* s) { if (slot >= 0 && slot < kIntSlots) intSrc_[slot].store(s); }
+  ExtraSource* internalSource(int slot) const { return slot >= 0 && slot < kIntSlots ? intSrc_[slot].load() : nullptr; }
   void setNetTap(Tap* t) { netTap_.store(t); }
   unsigned blockFrames() const { return static_cast<unsigned>(left_.size()); }
   // MEASUREMENT: the taps see this one strip as it comes from the device (before its trim, EQ, dynamics and inserts) instead of after them,
@@ -311,6 +326,8 @@ class Runtime {
   std::vector<dsp::Channel> ch_; std::vector<std::vector<float>> chBuf_;
   std::vector<float> sumBuf_;   // AUTO PHASE: the mix of every strip, mono, for the comparison
   bool autoPol_[kMaxStrips] = {}; double apXY_[kMaxStrips] = {}, apXX_[kMaxStrips] = {}, apYY_[kMaxStrips] = {}, apBad_[kMaxStrips] = {}, apHold_[kMaxStrips] = {}, apCorr_[kMaxStrips] = {};
+  std::atomic<ExtraSource*> intSrc_[kIntSlots] = {}; std::vector<std::vector<float>> intBuf_;   // 1.28 internal sources (audio thread: intBuf_)
+  smix::MixMinus mm_; int mmStrip_[kMixMinus]; float mmGain_[kMixMinus]; bool mmUsed_ = false; std::vector<std::vector<float>> mmBuf_;   // 1.28 mix-minus (audio thread)
   std::vector<std::vector<float>> busBuf_;   // 2 * kMaxBuses blocks for the aux bus outputs   // one channel DSP and one scratch block per strip (sized in open())
   // control ring: many producers (under a mutex), one consumer (the audio thread)
   static constexpr unsigned kRing = 65536;   // room for a whole console pushed at once (300 strips x their EQ bands, sends and dynamics)
