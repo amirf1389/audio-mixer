@@ -4,6 +4,8 @@
 // Everything is off until switched on. Network audio is not encrypted and has no password: the page says so. The network MIDI session
 // answers this computer only unless LAN is allowed.
 #pragma once
+#include <atomic>
+
 #include <QObject>
 #include <QSettings>
 #include <QTimer>
@@ -14,6 +16,20 @@
 #include "net/ptp.hpp"
 
 class Engine;
+
+// One tap and one network input are all the engine has (Runtime::setNetTap / setNetInput): the hub shares them between AES67 and the SRT
+// extension. The mixer's block goes to both senders; the AES67 receiver fills the network channels, and an SRT receiver then writes
+// its stereo pair over the LAST TWO of them (network channels 15 and 16).
+struct NetHub : am::Runtime::Tap, am::Runtime::NetInput {
+  static constexpr int kSrtFirst = am::Runtime::kNetInputs - 2;
+  std::atomic<am::Runtime::Tap*> aesTap{nullptr}, srtTap{nullptr}; std::atomic<am::Runtime::NetInput*> aesIn{nullptr}, srtIn{nullptr};
+  void onBlock(const float* const* strips, int nStrips, const float* L, const float* R, std::size_t frames, double rate) override {
+    if (auto* t = aesTap.load(std::memory_order_acquire)) t->onBlock(strips, nStrips, L, R, frames, rate);
+    if (auto* t = srtTap.load(std::memory_order_acquire)) t->onBlock(strips, nStrips, L, R, frames, rate); }
+  void pull(float* const* ch, int channels, std::size_t frames, double rate) override {
+    if (auto* n = aesIn.load(std::memory_order_acquire)) n->pull(ch, channels, frames, rate); else for (int c = 0; c < channels; ++c) std::fill(ch[c], ch[c] + frames, 0.f);
+    if (auto* n = srtIn.load(std::memory_order_acquire)) { if (channels >= 2) n->pull(ch + (channels - 2), 2, frames, rate); } }
+};
 
 class Net : public QObject {
   Q_OBJECT
@@ -105,8 +121,13 @@ class Net : public QObject {
   void statsChanged();
   public:
   void setFrame(class Frame* f) { frame_ = f; }
+  // THE SRT EXTENSION (Srt.cpp) shares the engine's network tap and input through the hub; nullptr takes it out again
+  void setSrtTap(am::Runtime::Tap* t) { hub_.srtTap.store(t); wire(); }
+  void setSrtInput(am::Runtime::NetInput* n) { hub_.srtIn.store(n); wire(); }
  private:
   class Frame* frame_ = nullptr;
+  void wire();                                           // the hub is in the engine exactly while a sender or receiver uses it
+  NetHub hub_;
   void attach();                                         // the engine has a new runtime (or none): hook the sender and receiver into it
   void patch(bool on);
   void fail(const QString& m) { msg_ = m; emit changed(); }

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: AMFBAudio.AmFX1
+PackageVersion: 1.27.3.3
+InstallerType: nullsoft
+Scope: machine
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+ElevationRequirement: elevationRequired
+AppsAndFeaturesEntries:
+- DisplayName: AmF X1
+  Publisher: AMFB Audio
+  ProductCode: AmFX1
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/amirf1389/audio-mixer/releases/download/v1.27.3.3/AmF-X1-1.27.3.3-setup.exe
+  InstallerSha256: AB7A92388796AF4EB8567F173ECBEEAB005CF8BDFA7AEE2B0AE32897C94660C2
+ManifestType: installer
+ManifestVersion: 1.10.0

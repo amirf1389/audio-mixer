@@ -97,7 +97,11 @@ class Shell : public IComponent, public IAudioProcessor, public IEditController 
   tresult PLUGIN_API getState(IBStream* s) override { for (std::size_t i = 0; i < nv_; ++i) { float f = static_cast<float>(values_[i].load()); s->write(&f, 4, nullptr); } float b = bypass_ ? 1.f : 0.f; return s->write(&b, 4, nullptr); }
   tresult PLUGIN_API setBusArrangements(SpeakerArrangement* in, int32 nIn, SpeakerArrangement* out, int32 nOut) override {
     if (nIn != 1 || nOut != 1 || in[0] != out[0]) return kResultFalse;
-    if (in[0] == SpeakerArr::kStereo) { channels_ = 2; return kResultOk; } if (in[0] == SpeakerArr::kMono) { channels_ = 1; return kResultOk; } return kResultFalse;
+    if (in[0] == SpeakerArr::kStereo) { channels_ = 2; return kResultOk; } 
+#ifndef AMF_SHELL_STEREO_ONLY   // a plug-in whose point is where the sound sits between two ears or speakers (AmF CINEMA PAN) is not offered in mono
+    if (in[0] == SpeakerArr::kMono) { channels_ = 1; return kResultOk; }
+#endif
+    return kResultFalse;
   }
   tresult PLUGIN_API getBusArrangement(BusDirection, int32 i, SpeakerArrangement& a) override { if (i != 0) return kResultFalse; a = channels_ == 1 ? SpeakerArr::kMono : SpeakerArr::kStereo; return kResultOk; }
   tresult PLUGIN_API canProcessSampleSize(int32 s) override { return s == kSample32 ? kResultOk : kResultFalse; }

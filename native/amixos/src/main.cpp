@@ -81,6 +81,8 @@
 #include "ProTools.h"
 #include "fx/fx.hpp"
 #include "Net.h"
+#include "Srt.h"
+#include "Cinema.h"
 #include "Frame.h"
 #include "measure/measure.hpp"
 #include "Engine.h"
@@ -263,6 +265,8 @@ int main(int argc, char* argv[]) {
   qml.rootContext()->setContextProperty("remote", &remote);
   ProTools& proTools = *new ProTools(QString::fromStdString(am::paths::file("pro-tools.json")), &app); qml.rootContext()->setContextProperty("proTools", &proTools);   // owned by the application: outlives the pages that read it   // PRO TOOLS: recorder sessions, analyzer, markers
   qml.rootContext()->setContextProperty("net", &net);
+  Cinema cinema(&engine); qml.rootContext()->setContextProperty("cinema", &cinema);   // MIX > CINEMA 128: the object pan stage (bed + objects, speakers and headphones)
+  Srt srt(&engine, &net); srt.dryRun = smoke || !shots.isEmpty(); qml.rootContext()->setContextProperty("srt", &srt);   // NETWORK > SRT: the mix over SRT, through the AmF X1 SRT extension
   QObject::connect(&remote, &Remote::stopped, &app, [&] { if (!engine.running()) settings.startLastDevice(); });   // the remote service has let the sound card go: the console takes it back
   QObject::connect(&app, &QGuiApplication::aboutToQuit, &settings, &Settings::sessionClosed);
   QObject::connect(&app, &QGuiApplication::aboutToQuit, &engine, &Engine::saveNow);   // the console is written before the window goes, whatever happens to the process afterwards
@@ -1199,7 +1203,19 @@ int main(int argc, char* argv[]) {
         const QVariantList sp = engine.pluginParams(20, a); const bool txt = sp.size() >= 4 && sp[0].toMap()["text"].toString().startsWith("1 ");
         if (a < 0 || a != b || n != 1 || d < 0 || dual != d || !txt) { std::fprintf(stderr, "amixos --smoke: rack helpers (sampler %d/%d x%d, dual %d/%d, text %d: %d params, first \"%s\")\n", a, b, n, d, dual, txt, static_cast<int>(sp.size()), sp.isEmpty() ? "" : qPrintable(sp[0].toMap()["text"].toString())); return 154; }
         engine.setPlugin(20, a, ""); engine.setPlugin(20, d, ""); }
-      int fxn = 0; for (const QVariant& v : engine.pluginCatalog()) if (v.toMap().value("fx").toBool()) ++fxn; if (fxn != 53) { std::fprintf(stderr, "amixos --smoke: %d effects in the rack catalogue (want 53: 48 + the I/O FRAME objects AEC, TELEPHONE HYBRID, LOGIC / GPIO + AmF DYNAMIC EQ + AmF DE-HISS)\n", fxn); return 84; }
+      int fxn = 0; for (const QVariant& v : engine.pluginCatalog()) if (v.toMap().value("fx").toBool()) ++fxn; if (fxn != 54) { std::fprintf(stderr, "amixos --smoke: %d effects in the rack catalogue (want 54: 48 + the I/O FRAME objects AEC, TELEPHONE HYBRID, LOGIC / GPIO + AmF DYNAMIC EQ + AmF DE-HISS + CINEMA PAN 3D)\n", fxn); return 84; }
+      {   // CINEMA 128: inputs and strips, one strip one input, the speakers' outputs taken and given back, the stage follows the engine
+        const bool wasOn = cinema.on(), wasSpk = cinema.speakers(); const int wasLay = cinema.layout(), wasFirst = cinema.firstOutput(); cinema.clearAll(); cinema.setOn(true);
+        const int k = cinema.addObject(2), again = cinema.addObject(2); cinema.place(k, 90, 30, 2, 0.1, 0.3); cinema.assign(0, 0); const QVariantMap in = cinema.input(k), bed = cinema.input(0);
+        bool ok = cinema.layouts().size() == 8 && k == Cinema::kBed && again == k && cinema.active() == 2 && cinema.inputOfStrip(2) == k && in["az"].toDouble() == 90 && in["el"].toDouble() == 30 && in["name"] == "OBJ 1" && bed["name"] == "BED L" && bed["bed"].toBool() && bed["az"].toDouble() == -30;
+        cinema.assign(k + 5, 2); ok = ok && cinema.inputOfStrip(2) == k + 5 && cinema.input(k)["strip"].toInt() == -1 && cinema.active() == 2;   // the strip moved: one input only
+        int full = 0; for (int s = 10; s < 10 + 130 && s < 300; ++s) if (cinema.addObject(s) >= 0) ++full; ok = ok && full == 117 && cinema.active() == 119 && cinema.addObject(299) == -1;   // all 118 objects (and the one bed channel) in use, no more
+        const QVariantList before = engine.outputRoutes(); cinema.setLayout(1); cinema.setFirstOutput(2); cinema.setSpeakers(true);   // 5.1 on outputs 3-8
+        if (engine.runtime()) { const QVariantList r = engine.outputRoutes(); ok = ok && r[2].toInt() == am::Runtime::kSrcObj0 && r[7].toInt() == am::Runtime::kSrcObj0 + 5 && r[1] == before[1] && r[8] == before[8]; }
+        cinema.setSpeakers(false); ok = ok && engine.outputRoutes() == before; cinema.setSpeakers(true); cinema.setOn(false); ok = ok && engine.outputRoutes() == before && cinema.meters()["inputs"].toList().size() == 128;
+        cinema.clearAll(); ok = ok && cinema.active() == 0; cinema.setLayout(wasLay); cinema.setFirstOutput(wasFirst); cinema.setSpeakers(wasSpk); cinema.setOn(wasOn);
+        if (!ok) { std::fprintf(stderr, "amixos --smoke: CINEMA 128 is wrong (object %d, again %d, filled %d, active %d)\n", k, again, full, cinema.active()); return 85; }
+        std::printf("amixos --smoke: CINEMA 128: 10 bed + 118 objects, one strip one input, 5.1 on outputs 3-8 and given back, engine %s\n", engine.runtime() ? "running" : "stopped"); }
       for (const int ch : {6, 7}) { int slot = 0; for (const QVariant& v : engine.pluginCatalog()) { const QVariantMap m = v.toMap(); if (!m.value("fx").toBool()) continue; engine.setPlugin(ch, slot % 10, m.value("kind").toString()); const QVariantMap pl = engine.plugins(ch)[slot % 10].toMap();
           if (pl.value("pending").toBool() || pl.value("format").toString() != "FX" || engine.pluginParams(ch, slot % 10).size() < 4) { std::fprintf(stderr, "amixos --smoke: effect %s did not load into CH %d slot %d\n", qPrintable(m.value("kind").toString()), ch + 1, slot + 1); return 85; } ++slot; }
         engine.setPluginParam(ch, 0, 0, 0.9); engine.setPluginBypass(ch, 0, true); if (!engine.plugins(ch)[0].toMap().value("bypass").toBool()) { std::fprintf(stderr, "amixos --smoke: effect bypass\n"); return 86; }
@@ -1323,6 +1339,18 @@ int main(int argc, char* argv[]) {
         if (plan2.size() != 2 || plan2[1].toMap()["mode"] != "dsound") { std::fprintf(stderr, "amixos --smoke: UM2 plan with DirectSound-only fallback has %d steps\n", int(plan2.size())); return 173; }
         int plugged = 0; QObject::connect(&engine, &Engine::hotplug, &app, [&](bool added, const QString& w) { if (added && w.contains("BEHRINGER")) ++plugged; });
         if (engine.inputLabel(0).isEmpty()) { std::fprintf(stderr, "amixos --smoke: input label\n"); return 174; }
+        { // INPUT PORTS / XLR AUTO: the running device's ports are listed, a channel on AUTO follows the port that carries the signal
+          const QVariantList ports = engine.inputPorts(); const bool listed = ports.size() == std::min(engine.deviceInputs(), 32) && !ports.isEmpty() && ports[0].toMap().value("label").toString() == engine.portName(0);
+          const bool nullIsNotXlr = !engine.inputIsInterface() && engine.portName(1) == "IN 2";   // the null device is no audio interface
+          const int keep = engine.inputRoutes().value(5).toInt(); engine.setInputRoute(5, 0); engine.setXlrAuto(5, true);
+          const QVariantList quiet0{-90.0, -20.0}, live0{-20.0, -90.0};
+          const bool stays = engine.xlrAutoStep(5, 0, live0) == -1 && engine.xlrAutoStep(5, 5000, live0) == -1;
+          bool waits = true; for (int t = 5050; t < 6500; t += 50) waits = waits && engine.xlrAutoStep(5, t, quiet0) == -1;   // its own port fell silent: 1.5 s before it moves
+          const int to = engine.xlrAutoStep(5, 6600, quiet0); const bool moved = to == 1 && engine.inputRoutes().value(5).toInt() == 1;
+          engine.setXlrAuto(5, false); const bool offNoMove = engine.xlrAutoStep(5, 20000, live0) == -1 && engine.inputRoutes().value(5).toInt() == 1;
+          engine.setInputRoute(5, keep);
+          if (!listed || !nullIsNotXlr || !stays || !waits || !moved || !offNoMove) { std::fprintf(stderr, "amixos --smoke: INPUT PORTS / XLR AUTO listed %d, null is not XLR %d, stays %d, waits %d, moved %d (to %d), off %d\n", listed, nullIsNotXlr, stays, waits, moved, to, offNoMove); return 174; }
+          std::printf("amixos --smoke: INPUT PORTS %d listed, XLR AUTO stays on a live port 1, waits 1.5 s 1, moves to the port with the signal 1, off = fixed 1\n", int(ports.size())); }
         engine.setAutoPrefer(keepPref);
         std::printf("amixos --smoke: UM2 machine OK: detect -> %s (%s); plan %s -> %s (%s / %s) -> %s -> %s (%s); DirectSound-only -> %d steps\n", qPrintable(d1["name"].toString()), qPrintable(d1["why"].toString()), qPrintable(plan[0].toMap()["mode"].toString()), qPrintable(plan[1].toMap()["mode"].toString()), qPrintable(plan[1].toMap()["in"].toString()), qPrintable(plan[1].toMap()["out"].toString()), qPrintable(plan[2].toMap()["mode"].toString()), qPrintable(plan[3].toMap()["mode"].toString()), qPrintable(plan[3].toMap()["out"].toString()), int(plan2.size()));
         { // a laptop with no ASIO: the pick is an output endpoint, and it must come with an input (it used to start with 0 inputs); a headset pairs with its own microphone; kinds are named
@@ -1475,6 +1503,32 @@ int main(int argc, char* argv[]) {
               if (!strip || strip->width() <= 0) continue; const QRectF fr = f->mapRectToScene(QRectF(0, 0, f->width(), f->height())), sr = strip->mapRectToScene(QRectF(0, 0, strip->width(), strip->height()));
               if (qEnvironmentVariableIsSet("AMIX_FIT_TRACE")) { std::printf("FADER %s %dx%d f %.0f@%.0f strip %.0f@%.0f;", qPrintable(v), sz.width(), sz.height(), f->height(), fr.top(), strip->height(), sr.top()); for (QQuickItem* p = f; p && p != strip; p = p->parentItem()) std::printf(" %s %.0f/%.0f", p->metaObject()->className(), p->height(), p->implicitHeight()); std::printf("\n"); }
               if (fr.bottom() > sr.bottom() + 2 || f->height() < 100) { ++cut; if (firstBad.isEmpty()) firstBad = QStringLiteral("%1x%2 %3: a strip fader %4 px high, %5 px cut off").arg(sz.width()).arg(sz.height()).arg(v).arg(qRound(f->height())).arg(qRound(std::max(0.0, fr.bottom() - sr.bottom()))); } } } }
+        {   // NO RATCHET: after the big window, the small one again: the strips are as tall as they were in it the first time (they used to
+            // keep the height the big window had given them, with the faders left below the bottom edge of the view)
+          auto contentH = [&](const QSize& sz) { win->resize(sz); win->setProperty("current", "mixer"); settleF(700); QQuickItem* fl = nullptr; for (QQuickItem* o : win->findChildren<QQuickItem*>("stripsFlick")) if (o->isVisible()) fl = o;
+            return fl ? QPointF(fl->property("contentHeight").toReal(), fl->height()) : QPointF(-1, -1); };
+          const QPointF small1 = contentH(QSize(1366, 768)), big = contentH(QSize(1920, 1080)), small2 = contentH(QSize(1366, 768));
+          if (qEnvironmentVariableIsSet("AMIX_FIT_TRACE")) std::printf("RATCHET small %.0f in %.0f, big %.0f in %.0f, small again %.0f in %.0f\n", small1.x(), small1.y(), big.x(), big.y(), small2.x(), small2.y());
+          // FITS: in the layout a new console has (SIMPLE), the strips fit their view at the usual laptop sizes, so the faders are in sight without scrolling
+          for (const QSize sz : {QSize(1366, 768), QSize(1280, 720), QSize(1380, 860), QSize(1920, 1080)}) { const QPointF c = contentH(sz); if (qEnvironmentVariableIsSet("AMIX_FIT_TRACE")) std::printf("FITS %dx%d strips %.0f in %.0f\n", sz.width(), sz.height(), c.x(), c.y());
+            QObject* mp2 = nullptr; for (QObject* o : win->findChildren<QObject*>("mixerPage")) if (o->property("visible").toBool()) mp2 = o;
+            if (mp2 && mp2->property("simple").toBool() && c.x() > c.y() + 2) { ++cut; if (firstBad.isEmpty()) firstBad = QStringLiteral("%1x%2: the strips need %3 px and have %4 (the faders are below the view)").arg(sz.width()).arg(sz.height()).arg(qRound(c.x())).arg(qRound(c.y())); } }
+          if (small1.x() > 0 && small2.x() > small1.x() + 2) { ++cut; if (firstBad.isEmpty()) firstBad = QStringLiteral("after a 1920x1080 window the strips stay %1 px tall in a %2 px view (they were %3)").arg(qRound(small2.x())).arg(qRound(small2.y())).arg(qRound(small1.x())); } }
+        {   // THE RACK'S CHOOSER: every choice of the catalogue is in it, each under a kind, FIND narrows it, a choice lands in the slot
+          win->setProperty("current", "mixer"); for (int k = 0; k < 20; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+          QObject* pc = nullptr; for (QObject* o : win->findChildren<QObject*>("pluginChooser")) pc = o;
+          if (!pc) { std::fprintf(stderr, "amixos --smoke: the rack's chooser is not on the mixer\n"); return 86; }
+          const int total = engine.pluginCatalog().size(); int inKinds = 0; const QVariantList kinds = pc->property("kinds").toList(); for (int k = 1; k < kinds.size(); ++k) inKinds += kinds[k].toMap().value("count").toInt();
+          pc->setProperty("slot", 5); QMetaObject::invokeMethod(pc, "open"); for (int k = 0; k < 10; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+          const int all = pc->property("shown").toList().size(); pc->setProperty("filter", "reverb"); const QVariantList rv = pc->property("shown").toList(); pc->setProperty("filter", ""); pc->setProperty("kindNow", "SPACE / DELAY"); const int space = pc->property("shown").toList().size(); pc->setProperty("kindNow", "ALL");
+          bool ok = kinds.size() >= 8 && kinds[0].toMap().value("count").toInt() == total && inKinds == total && all == total && rv.size() >= 3 && rv.size() < 10 && space == 6;
+          const QVariantMap hall = [&] { for (const QVariant& v : rv) if (v.toMap().value("kind") == "fx:hall") return v.toMap(); return QVariantMap{}; }();
+          QMetaObject::invokeMethod(pc, "choose", Q_ARG(QVariant, QVariant(hall))); for (int k = 0; k < 10; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+          const int sel = engine.selectedStrip(); ok = ok && !hall.isEmpty() && engine.plugins(sel)[5].toMap().value("kind") == "fx:hall" && !pc->property("opened").toBool();
+          engine.setPlugin(sel, 5, ""); { QList<QPointer<QObject>> open; for (QObject* o : win->findChildren<QObject*>()) if (o->inherits("QQuickPopup") && o->property("visible").toBool()) open << o; for (const QPointer<QObject>& o : open) if (o) QMetaObject::invokeMethod(o, "close"); }   // the effect's editor the choice opened
+          for (int k = 0; k < 20; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+          if (!ok) { std::fprintf(stderr, "amixos --smoke: the rack's chooser is wrong (%d kinds, %d of %d in kinds, %d shown, %d for 'reverb', %d in SPACE / DELAY)\n", int(kinds.size()), inKinds, total, all, int(rv.size()), space); return 86; }
+          std::printf("amixos --smoke: RACK CHOOSER %d choices in %d kinds, FIND 'reverb' %d, a choice lands in its slot\n", total, int(kinds.size()) - 1, int(rv.size())); }
         win->resize(keep); win->setProperty("current", was); settleF(200);
         std::printf("amixos --smoke: MIXER FIT 8 views x 3 sizes: window grew %d, items wider than the window %d, strip faders cut off %d, minimum %dx%d inside the screen %d%s%s\n", grew, wide, cut, win->minimumWidth(), win->minimumHeight(), minOk, firstBad.isEmpty() ? "" : "; first: ", qPrintable(firstBad));
         if (grew || wide || cut || !minOk) { std::fprintf(stderr, "amixos --smoke: MIXER FIT failed\n"); return 298; } }
@@ -2135,7 +2189,27 @@ int main(int argc, char* argv[]) {
           { win->setProperty("current", "mixer"); settle(500); QObject* mp = nullptr; for (QObject* o : win->findChildren<QObject*>("mixerPage")) if (o->property("visible").toBool()) mp = o;
             if (mp) { mp->setProperty("editing", true); settle(700); win->grabWindow().save(shots + "/mixer-edit-layout.png"); mp->setProperty("editing", false); settle(200); } }
           engine.setPlugin(0, 0, "fx:preamp"); engine.setPlugin(0, 1, "fx:regulator"); engine.setPlugin(0, 2, "fx:reverb"); engine.setPlugin(0, 3, "fx:protect"); engine.setPluginBypass(0, 2, true);   // THE RACK with effects in
-          settle(900); win->grabWindow().save(shots + "/mixer-rack.png"); for (int sl = 0; sl < 4; ++sl) engine.setPlugin(0, sl, "");
+          settle(900); win->grabWindow().save(shots + "/mixer-rack.png");
+          { // THE STACK: slots 1-4 of the rack on the strip itself, and its menu (REMBAX Audio / AMFBIX Audio first, then the rest)
+            QObject* mp = nullptr; for (QObject* o : win->findChildren<QObject*>("mixerPage")) if (o->property("visible").toBool()) mp = o;
+            std::function<QQuickItem*(QQuickItem*, const QString&)> seek = [&](QQuickItem* r, const QString& n) -> QQuickItem* { if (!r || !r->isVisible()) return nullptr; if (r->objectName() == n) return r; for (QQuickItem* ch : r->childItems()) if (QQuickItem* hit = seek(ch, n)) return hit; return nullptr; };
+            auto shown = [&](const char* name) -> QQuickItem* { return seek(win->contentItem(), QString::fromLatin1(name)); };   // through what is drawn (a Repeater's items are not QObject children), on the open page only
+            auto menuOf = [&](const char* name) -> QObject* { for (QObject* o : win->findChildren<QObject*>(QString::fromLatin1(name))) if (o->property("visible").toBool()) return o; return win->findChild<QObject*>(QString::fromLatin1(name)); };
+            QQuickItem* s1 = shown("stack0_1"); QQuickItem* s4 = shown("stack0_4");
+            if (qEnvironmentVariableIsSet("AMIX_STACK_DEBUG")) std::fprintf(stderr, "stack debug: mp %d s1 %d s4 %d vis %d %d full %d %d simple %d lay %s\n", !!mp, !!s1, !!s4, s1 ? s1->isVisible() : -1, s4 ? s4->isVisible() : -1, s1 ? s1->property("full").toBool() : -1, s4 ? s4->property("full").toBool() : -1, mp ? mp->property("simple").toBool() : -1, mp ? qPrintable(QJsonDocument::fromVariant(mp->property("lay")).toJson(QJsonDocument::Compact)) : "");
+            if (!mp || !s1 || !s4 || !s1->isVisible() || !s4->isVisible() || !s1->property("full").toBool() || !s4->property("full").toBool()) { std::fprintf(stderr, "amixos --shots: FAILED the STACK (slots 1-4) of strip 1 is not on the mixer or does not show the rack\n"); std::exit(219); }
+            QQuickItem* e1 = shown("stack1_1"); if (!e1 || e1->property("full").toBool()) { std::fprintf(stderr, "amixos --shots: FAILED the STACK of strip 2 should be empty\n"); std::exit(219); }
+            QMetaObject::invokeMethod(mp, "stackPick", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0), Q_ARG(QVariant, false), Q_ARG(QVariant, QVariant::fromValue(e1))); settle(600);
+            QObject* sm = menuOf("stackMenu"); if (!sm || !sm->property("visible").toBool()) { std::fprintf(stderr, "amixos --shots: FAILED the STACK menu did not open\n"); std::exit(219); }
+            win->grabWindow().save(shots + "/mixer-stack-menu.png"); QMetaObject::invokeMethod(sm, "close"); settle(200);
+            QMetaObject::invokeMethod(mp, "stackPick", Q_ARG(QVariant, 0), Q_ARG(QVariant, 2), Q_ARG(QVariant, false), Q_ARG(QVariant, QVariant::fromValue(shown("stack0_3")))); settle(500);
+            win->grabWindow().save(shots + "/mixer-stack-menu-full.png"); if (QObject* cl = menuOf("stackClear")) QMetaObject::invokeMethod(cl, "triggered"); if (sm) QMetaObject::invokeMethod(sm, "close"); settle(300);
+            if (engine.plugins(0).value(2).toMap().value("kind").toString() != "") { std::fprintf(stderr, "amixos --shots: FAILED Clear slot in the STACK menu left slot 3 filled\n"); std::exit(219); }
+            for (int sl = 0; sl < 4; ++sl) engine.setPlugin(0, sl, ""); settle(500);
+            for (const char* c : {"rackCard0", "rackCard1", "rackCard2", "rackCard3"}) { QQuickItem* rc = shown(c); if (!rc || !rc->isVisible()) { std::fprintf(stderr, "amixos --shots: FAILED the PLUGIN RACK does not show the empty stack slot %s\n", c); std::exit(219); } }
+            win->grabWindow().save(shots + "/mixer-stack-empty.png");
+            std::printf("amixos --shots: THE STACK: slots 1-4 on the strip follow the rack, the menu opens, Clear slot empties the slot, the rack shows the four slots when empty\n"); }
+          for (int sl = 0; sl < 4; ++sl) engine.setPlugin(0, sl, "");
           std::printf("amixos --shots: samples-pads, samples-effects, settings-processor, acoustics-room-correction, mixer-automix, mixer-daw\n"); }
         if (QObject* wiz = win->findChild<QObject*>("setupPage")) {   // the factory setup, every step
           win->setProperty("forceSetup", true);
@@ -2161,11 +2235,21 @@ int main(int argc, char* argv[]) {
         proTools.setProperty("preview", true);
         frame.setCardType(0, "aec-in"); frame.setCardType(1, "digital-in"); frame.setCardType(2, "analog-out"); frame.setCardType(3, "hybrid");
         frame.setPhantom(0, 0, true); frame.setPhantom(0, 1, true); frame.setChannelStrip(0, 0, 0); frame.setChannelStrip(0, 1, 1); frame.setLogicIn(2, true); frame.setLogicIn(7, true);   // a populated frame for the I/O FRAME picture
-        for (const char* id : {"home", "frame", "engctl", "delay", "cloud", "cascade", "mixer", "dsp", "dyn", "gate", "bus", "dca", "scenes", "presets", "routing", "renew", "arrange", "io", "meter", "score", "amp", "assistant", "store", "lufs", "sys", "fx", "osc", "phase", "acoustics", "surround", "master", "rtaeq", "miceq", "live", "tools", "protools", "calib", "boot", "help", "acct", "access", "admin", "ai", "plugins", "network", "media", "asio", "samples", "rtaeq", "bluetooth"}) {
+        for (const char* id : {"home", "frame", "engctl", "delay", "cloud", "cascade", "mixer", "dsp", "dyn", "gate", "bus", "dca", "scenes", "presets", "routing", "renew", "arrange", "io", "meter", "score", "amp", "assistant", "store", "lufs", "sys", "fx", "osc", "phase", "acoustics", "surround", "cinema", "master", "rtaeq", "miceq", "live", "tools", "protools", "calib", "boot", "help", "acct", "access", "admin", "ai", "plugins", "network", "media", "asio", "samples", "rtaeq", "bluetooth"}) {
           if (const QStringList only = qEnvironmentVariable("AMIX_SHOTS_PAGES").split(',', Qt::SkipEmptyParts); !only.isEmpty() && !only.contains(QString::fromLatin1(id))) continue;   // AMIX_SHOTS_PAGES=mixer,asio: only those pages (a quick look at one page)
           if (QString::fromLatin1(id) == "rtaeq") { QVariantList golden; for (double g : {1.0, 5.0, 3.0, 3.0, 4.0, 2.0, 2.0, 3.0, 3.0, 1.0}) golden << g; engine.setGraphicEq(0, golden, true); }   // the beta's Golden EQ on the shot
+          if (QString::fromLatin1(id) == "cinema") {   // a small scene: a bed on strips 1-6, six objects around, above and below
+            cinema.clearAll(); cinema.setLayout(6); cinema.setSpeakers(true); cinema.setHeadphones(true); cinema.setOn(true); for (int b : {0, 1, 2, 4, 5}) cinema.assign(b, b);
+            const double pl[6][3] = {{-60, 0, 2.0}, {45, 30, 3.0}, {150, 0, 4.0}, {-120, 60, 2.5}, {10, -50, 1.5}, {90, 10, 6.0}}; for (int o = 0; o < 6; ++o) { const int k = cinema.addObject(8 + o); cinema.place(k, pl[o][0], pl[o][1], pl[o][2], 0.1 * o, 0.25); }
+            engine.setPlugin(8, 0, "fx:glue"); engine.setPlugin(8, 1, "fx:reverb"); engine.setSelectedStrip(8); }
           win->setProperty("current", QString::fromLatin1(id)); for (int k = 0; k < 6; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
-          const QImage img = win->grabWindow(); img.save(shots + "/" + id + ".png"); std::printf("amixos --shots: %s %dx%d\n", id, img.width(), img.height());
+          if (QString::fromLatin1(id) == "cinema") waitMs(400);
+          const QImage img = win->grabWindow(); img.save(shots + "/" + id + ".png");
+          if (QString::fromLatin1(id) == "cinema") { engine.setPlugin(8, 0, ""); engine.setPlugin(8, 1, ""); cinema.clearAll(); cinema.setSpeakers(false); cinema.setOn(false); }
+          if (QString::fromLatin1(id) == "mixer") {   // the rack's chooser, open over the mixer: ALL, then one kind
+            QObject* pc = nullptr; for (QObject* o : win->findChildren<QObject*>("pluginChooser")) pc = o;
+            if (pc) { pc->setProperty("slot", 4); QMetaObject::invokeMethod(pc, "open"); waitMs(500); win->grabWindow().save(shots + "/mixer-rack-chooser.png");
+              pc->setProperty("kindNow", "DYNAMICS"); waitMs(300); win->grabWindow().save(shots + "/mixer-rack-chooser-dynamics.png"); pc->setProperty("kindNow", "ALL"); QMetaObject::invokeMethod(pc, "close"); waitMs(300); std::printf("amixos --shots: mixer-rack-chooser\n"); } } std::printf("amixos --shots: %s %dx%d\n", id, img.width(), img.height());
           if (QString::fromLatin1(id) == "amp") {   // AMP / SYSTEM: a sub on output 3, tops on 1-2, a delayed fill; the stage of output 1 is checked against the engine
             const QString setup = engine.setupSystem("2way", "mono", 100, true);   // LOW L, HIGH L, LOW R, HIGH R, SUB (mono)
             { const QVariantList r0 = engine.outputRoutes(); const QString no = engine.setupSystem("3way", "stereo", 100);   // 8 outputs on the 2-output test card: refused, nothing changes
@@ -2260,6 +2344,18 @@ int main(int argc, char* argv[]) {
               net.setMidiNetPort(47421); if (net.setMidiNet(true) || net.midiNetOn()) { std::fprintf(stderr, "amixos --shots: network MIDI opened on the AES67 receiver's port\n"); std::exit(217); }
               net.setMidiNet(false); net.setMidiNetPort(keepMidi); std::printf("amixos --shots: UDP port clash refused\n"); }
             if (!win->findChild<QObject*>("aoipPanel")) { std::fprintf(stderr, "amixos --shots: FAILED the AUDIO + MIDI panel is missing\n"); }
+            { // NETWORK > SRT: the view opens with both directions; a short passphrase is refused with the reason and nothing is started
+              const QList<QObject*> nps = win->findChildren<QObject*>("networkPage"); for (QObject* o : nps) o->setProperty("view", 3);   // every instance: the one on screen is not always the first found
+              waitMs(400);
+              QObject* sp = win->findChild<QObject*>("srtPanel"); QObject* txBtn = win->findChild<QObject*>("txSrtBtn"); QObject* rxBtn = win->findChild<QObject*>("rxSrtBtn");
+              if (!sp || !txBtn || !rxBtn || !win->findChild<QObject*>("netViewSrt")) { std::fprintf(stderr, "amixos --shots: the SRT view is missing on NETWORK\n"); std::exit(231); }
+              const QString keepHost = srt.txHost(); srt.setTxListener(false); srt.setTxHost("203.0.113.10"); srt.setTxPassphrase("short");
+              if (srt.startSend() || srt.txOn() || !srt.message().contains("10 to 79")) { std::fprintf(stderr, "amixos --shots: SRT took a 5-character passphrase ('%s')\n", qPrintable(srt.message())); std::exit(232); }
+              if (!Srt::passphraseProblem("").isEmpty() || !Srt::passphraseProblem("0123456789").isEmpty() || Srt::passphraseProblem(QString(80, 'x')).isEmpty()) { std::fprintf(stderr, "amixos --shots: the SRT passphrase rule is wrong\n"); std::exit(233); }
+              srt.setTxPassphrase("a passphrase for the picture"); srt.setTxHost(""); srt.setTxListener(false);
+              if (srt.startSend() || !srt.message().contains("CALLER")) { std::fprintf(stderr, "amixos --shots: an SRT caller without an address was not refused\n"); std::exit(234); }
+              srt.setTxHost("203.0.113.10"); srt.startSend(); waitMs(300); win->grabWindow().save(shots + "/network-srt.png"); std::printf("amixos --shots: network-srt (the SRT view; passphrase and address rules)\n");
+              srt.setTxPassphrase(""); srt.setTxHost(keepHost); for (QObject* o : nps) o->setProperty("view", 0); }
             net.stopSend(); net.stopReceive(); net.setRxFirstStrip(first); net.setRxAddress(rxA); net.setTxAddress(txA); net.setRxPort(rxP); net.setTxPort(txP); engine.setGain(1, 0); if (np) np->setProperty("view", 0); } }
           if (QString::fromLatin1(id) == "network" && remote.available()) {   // PHONE REMOTE running: the pairing PIN and its QR code (scan to connect)
             const bool wasRunning = engine.running(); const QString wb = engine.backend(); const double wr = engine.sampleRate(); const int wf = engine.blockFrames(), wi = engine.deviceInputs(), wo = engine.deviceOutputs();

@@ -164,6 +164,10 @@ class Runtime {
   void setClipDb(double db);
   void setPeakHoldMs(double ms);
   void clearClips();
+  // INPUT PORTS: the peak (linear, 0..1+) of each input of the running device, whether a strip listens to it or not. The port lamps and
+  // XLR AUTO read it. Fast attack, falls back within about a tenth of a second.
+  static constexpr int kInPorts = 32;
+  double inputPortPeak(int port) const { return port >= 0 && port < kInPorts && port < nIn_ ? static_cast<double>(inPortPk_[port].load(std::memory_order_relaxed)) : 0.0; }
   // A mix OS channel DSP (audiomixer/dsp.hpp), applied to a strip's input before the mixer: parametric EQ, crossover, delay, polarity, limiter.
   // Coefficients are computed on the audio thread at the start of the next block (a few cos / pow, no allocation).
   void setEqBand(int strip, int band, dsp::FilterType type, double freq, double q, double gainDb);
@@ -225,7 +229,17 @@ class Runtime {
   // bus k on 2 + 2k / 3 + 2k. Several outputs may carry the same source; an input may feed several strips.
   static constexpr int kMaxOutputs = 64;
   static constexpr int kSrcOff = 0, kSrcMasterL = 1, kSrcMasterR = 2, kSrcMonL = 3, kSrcMonR = 4, kSrcBus0L = 5;
-  static constexpr int kSrcMasterMono = kSrcBus0L + 2 * 32;   // (L + R) / 2 of the master: a mono subwoofer or a mono fill (after the bus sources, so their numbers stay)
+  static constexpr int kSrcMasterMono = kSrcBus0L + 2 * 32;
+  // CINEMA 128 (engine/cpp/app/fx/cinema.hpp): an object stage that takes strips out of the stereo mix and renders them itself.
+  // render() runs on the audio thread before the mix: strips = every strip after its trim / DSP / inserts (before the fader), gains = what
+  // the strip's fader, mute and solo make of it (linear, 0 when it is not heard). It fills nSpk speaker blocks (output sources
+  // kSrcObj0 + k) and ADDS its two-ear render to binL / binR, which join the master before the master chain. A strip handed over with
+  // setObjectStrip leaves the stereo mix (its meter and sends stay). The pointer must stay valid until setObjectStage(nullptr) has
+  // been called and one more block has passed.
+  static constexpr int kObjOutputs = 16, kSrcObj0 = kSrcMasterMono + 1;
+  struct ObjectStage { virtual ~ObjectStage() = default; virtual void render(const float* const* strips, const float* gains, int nStrips, float* const* spk, int nSpk, float* binL, float* binR, std::size_t frames, double sampleRate) = 0; };
+  void setObjectStage(ObjectStage* s) { objStage_.store(s); }
+  void setObjectStrip(int strip, bool on);   // (L + R) / 2 of the master: a mono subwoofer or a mono fill (after the bus sources, so their numbers stay)
   void setInputRoute(int strip, int input);
   void setOutputRoute(int out, int source);
   // THE AMPLIFIER STAGE of output `out` (see amp.hpp): kept across open() / close(); off by default (the output passes bit-exact)
@@ -311,6 +325,7 @@ class Runtime {
   std::vector<dsp::Channel> ch_; std::vector<std::vector<float>> chBuf_;
   std::vector<float> sumBuf_;   // AUTO PHASE: the mix of every strip, mono, for the comparison
   bool autoPol_[kMaxStrips] = {}; double apXY_[kMaxStrips] = {}, apXX_[kMaxStrips] = {}, apYY_[kMaxStrips] = {}, apBad_[kMaxStrips] = {}, apHold_[kMaxStrips] = {}, apCorr_[kMaxStrips] = {};
+  std::atomic<ObjectStage*> objStage_{nullptr}; std::vector<std::vector<float>> objBuf_; std::vector<float> objGain_;
   std::vector<std::vector<float>> busBuf_;   // 2 * kMaxBuses blocks for the aux bus outputs   // one channel DSP and one scratch block per strip (sized in open())
   // control ring: many producers (under a mutex), one consumer (the audio thread)
   static constexpr unsigned kRing = 65536;   // room for a whole console pushed at once (300 strips x their EQ bands, sends and dynamics)
@@ -318,6 +333,7 @@ class Runtime {
   // published meters (sequence counter)
   mutable std::atomic<unsigned> seq_{0}; Snapshot pub_{}; std::uint64_t blocks_ = 0, frames_ = 0;
   double loadPct_ = 0, blockUs_ = 0, maxBlockUs_ = 0, jitterUs_ = 0; std::int64_t lastStartNs_ = 0;   // profiler (audio thread)
+  std::atomic<float> inPortPk_[kInPorts] = {};   // INPUT PORTS (written on the audio thread)
   double dAB_ = 0, dAA_ = 0, dBB_ = 0; std::size_t dN_ = 0; double in12Corr_ = 0, in12DiffDb_ = 0, in12LevelDb_ = -120; std::uint64_t in12Windows_ = 0;   // ONE VOICE (audio thread)
 };
 

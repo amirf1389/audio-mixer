@@ -62,5 +62,13 @@ int main() {
     am::MasterChain::Params c1; c1.satOn = false; c1.thrDb = -20; c1.ratio = 4; am::MasterChain::Params c0 = c1; c0.compMix = 0; am::MasterChain::Params ch = c1; ch.compMix = 0.5;
     const double full = lvl(c1, 1000, 0.5), none = lvl(c0, 1000, 0.5), half = lvl(ch, 1000, 0.5);
     CHECK(near(none, 0.5, 0.005) && full < 0.25 && half > full + 0.05 && half < none - 0.05, "compressor mix: 0 = untouched, 1 = compressed, 0.5 in between"); }
-  if (fails) return 1; std::printf("bus_test: ok (incl. 5.0 surround, 360 audio, master chain, limiter meter, de-esser, bass mono)\n"); return 0;
+  // CLEAR CLIPS puts out the clip latch of the strips, the master AND the buses (a bus lamp used to stay lit: clearClips skipped the buses)
+  { std::vector<float> hot(n, 4.0f); const float* hin[2] = {hot.data(), s1.data()}; am::Mixer m(2, fs); m.setSend(0, 0, 0, true);
+    for (int k = 0; k < 5; ++k) m.process(in, n, L.data(), R.data(), bus);    // 0.5 s of clean signal first: clips closer than 250 ms to the last one (or to the start) merge into one
+    m.process(hin, n, L.data(), R.data(), bus);
+    CHECK(m.bus(0).meter.state().clipN > 0 && m.bus(0).meter.state().latched, "an overloaded bus latches its clip"); CHECK(m.strip(0).meter.state().clipN > 0 && m.masterMeter(0).clipN > 0, "the strip and the master latch too");
+    m.clearClips();
+    CHECK(m.bus(0).meter.state().clipN == 0 && !m.bus(0).meter.state().latched, "CLEAR CLIPS clears the bus"); CHECK(m.strip(0).meter.state().clipN == 0 && m.masterMeter(0).clipN == 0 && m.masterMeter(1).clipN == 0, "CLEAR CLIPS clears the strips and the master");
+    m.process(in, n, L.data(), R.data(), bus); CHECK(m.bus(0).meter.state().clipN == 0, "a clean signal afterwards keeps the bus lamp out"); }
+  if (fails) return 1; std::printf("bus_test: ok (incl. clear clips on buses, 5.0 surround, 360 audio, master chain, limiter meter, de-esser, bass mono)\n"); return 0;
 }

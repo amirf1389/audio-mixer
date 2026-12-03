@@ -96,6 +96,9 @@ jobs:
           New-Item -ItemType Directory -Force dist/amixos-windows-x64 | Out-Null
           Copy-Item build/amixos/Release/amixos.exe dist/amixos-windows-x64/
           Copy-Item build/engine/Release/audiomixer-native.exe dist/amixos-windows-x64/
+          # the NETWORK page needs its service program next to the console (AmF X1 Network.exe / .dll): without it the page says "not installed"
+          $d = Get-ChildItem build -Recurse -Filter amixos-daemon.exe | Select-Object -First 1; if ($d) { Copy-Item $d.FullName "dist/amixos-windows-x64/AmF X1 Network.exe" }
+          $x = Get-ChildItem build -Recurse -Filter "AmF X1 Network.dll" | Select-Object -First 1; if ($x) { Copy-Item $x.FullName dist/amixos-windows-x64/ }
           & "$env:QT_ROOT_DIR/bin/windeployqt.exe" --qmldir native/amixos/qml --release --no-translations dist/amixos-windows-x64/amixos.exe
           Copy-Item native/amixos/README.md dist/amixos-windows-x64/README.md
           Compress-Archive -Path dist/amixos-windows-x64/* -DestinationPath dist/amixos-windows-x64.zip

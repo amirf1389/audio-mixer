@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: AMFBAudio.AmFX1
+PackageVersion: 1.27.3.3
+PackageLocale: en-US
+Publisher: AMFB Audio
+PublisherUrl: https://github.com/amirf1389
+PackageName: AmF X1
+PackageUrl: https://github.com/amirf1389/audio-mixer
+License: MIT
+LicenseUrl: https://github.com/amirf1389/audio-mixer/blob/main/LICENSE
+ShortDescription: A native mixing console for Windows with ASIO and WASAPI audio, effects, VST3 hosting and a 128-input object pan stage.
+Moniker: amfx1
+Tags:
+- audio
+- mixer
+- asio
+- vst3
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

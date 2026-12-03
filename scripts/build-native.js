@@ -27,7 +27,10 @@ const has = n => spawnSync('which', [n]).status === 0;
 function compileWindows(arch, exe, opts = {}) {
   const t = arch === 'x64' ? 'x86_64-w64-mingw32' : 'i686-w64-mingw32';
   if (!has(t + '-g++')) throw new Error(`mingw-w64 (${t}-g++) is needed to build the native program (Debian / Ubuntu: apt install mingw-w64)`);
-  const src = ['engine.cpp', 'simd.cpp', 'simd_base.cpp', 'runtime.cpp', 'backend_null.cpp', 'devices.cpp', 'backend_wasapi.cpp', 'backend_asio.cpp', 'backend_dsound.cpp'].map(f => path.join(ROOT, 'engine/cpp/src', f));
+  // the same sources as the engine + runtime libraries of engine/cpp/CMakeLists.txt (audiomixer_engine, RUNTIME_SRC and its Windows part): a file
+  // added there and forgotten here ends as "undefined reference" at the link
+  const src = ['engine.cpp', 'simd.cpp', 'simd_base.cpp', 'runtime.cpp', 'worker_pool.cpp', 'backend_null.cpp', 'devices.cpp', 'driver_intel.cpp', 'bluetooth.cpp', 'sysopt.cpp', 'app_sound.cpp', 'app_capture.cpp',
+    'app_volume.cpp', 'latency.cpp', 'device_watch.cpp', 'asio_trust.cpp', 'apo_info.cpp', 'coreaudio_logic.cpp', 'backend_wasapi.cpp', 'backend_asio.cpp', 'backend_dsound.cpp'].map(f => path.join(ROOT, 'engine/cpp/src', f));
   fs.mkdirSync(path.dirname(exe), { recursive: true });
   // A clean program for Windows Defender / SmartScreen: nothing packed, nothing embedded that is written out and registered at run time, a
   // version resource (company, product, description, version) and a manifest. The ASIO driver DLL is built next to the program as its own
@@ -52,7 +55,7 @@ function compileWindows(arch, exe, opts = {}) {
     const res = path.join(work, 'amfx1.res.o'); run(t + '-windres', ['-i', path.join(work, 'amfx1.rc'), '-o', res, '-O', 'coff']);
     run(t + '-g++', ['-std=c++20', '-Wall', '-Wextra', '-Werror', '-O2', '-static', '-static-libgcc', '-static-libstdc++', ...defs, '-I' + work, '-I' + path.join(ROOT, 'engine/cpp/app'),
       '-I' + path.join(ROOT, 'engine/cpp/include'), '-I' + path.join(ROOT, 'engine/cpp/src'), '-I' + path.join(ROOT, 'drivers/asio'),
-      path.join(ROOT, 'engine/cpp/app/main.cpp'), path.join(ROOT, 'engine/cpp/app/stream.cpp'), path.join(ROOT, 'engine/cpp/app/paths/paths.cpp'), path.join(ROOT, 'engine/cpp/app/win_tools.cpp'), ...src, res, '-o', exe, '-lole32', '-luuid', '-ladvapi32', '-lavrt', '-ldsound', '-lwinmm', '-lwinhttp', '-lbcrypt']);
+      path.join(ROOT, 'engine/cpp/app/main.cpp'), path.join(ROOT, 'engine/cpp/app/stream.cpp'), path.join(ROOT, 'engine/cpp/app/paths/paths.cpp'), path.join(ROOT, 'engine/cpp/app/win_tools.cpp'), ...src, res, '-o', exe, '-lole32', '-loleaut32', '-luuid', '-ladvapi32', '-lavrt', '-ldsound', '-lwinmm', '-lbthprops', '-lsetupapi', '-lwintrust', '-lshell32', '-lwinhttp', '-lbcrypt']);
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
   return exe;
 }

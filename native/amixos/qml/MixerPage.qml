@@ -22,9 +22,21 @@ Item {
     Timer { id: liveT; interval: 60; onTriggered: page.live = page.visible }   // the meters follow again just after the re-open frame
     readonly property bool vuMode: settings.vuStyle === "analog"       // bar meters or analogue VU faces on every strip and the master
     // the least height a strip is drawn at (its keys, VU and a usable fader); a shorter window scrolls the strips
-    readonly property int stripMinH: Math.max(simple ? 600 : 700, stripNeed)
+    // FIT THE VIEW: a strip gives up what it can do without before its fader leaves the view. Its name, pan, keys and a fader of a usable
+    // height take about 380 px; the room above that goes, in this order, to the STACK (slots 1-4), the easy keys (louder, quieter, 0,
+    // back) and the big VU (as tall as what is left, gone under 60 px; the thin IN / OUT / GR meters beside the fader stay). Only a
+    // strip that still does not fit then scrolls.
+    readonly property bool roomStack: stripViewH >= 470
+    readonly property int stripMinH: Math.max(simple ? 400 : 520, stripNeed)
     property int stripNeed: 0   // the tallest shown strip asks for (its keys and a fader of a usable height); reset when SIMPLE / FULL changes
-    onSimpleChanged: stripNeed = 0
+    onSimpleChanged: remeasure()
+    // THE ROOM THE STRIPS HAVE (the height of their view, not of a strip): what a strip shows is decided from this. It used to be decided
+    // from the strip's own height, which the strip itself had made taller: once the window had been tall (maximised, then restored) the
+    // TONE knobs stayed, the strips stayed some 900 px tall in a 600 px view and the faders were left below the bottom edge for good.
+    property int stripViewH: 0
+    property int needTick: 0
+    function remeasure() { stripNeed = 0; needTick++ }   // the strips say again what they need (it only ever grew before)
+    onStripViewHChanged: Qt.callLater(remeasure)
     // the MONITOR DESK takes a fixed 232 px column; under 1400 px of page width it folds away by itself (MONITOR still opens it)
     readonly property bool monitorFits: width >= 1400
     property bool monitorAsked: false
@@ -33,6 +45,34 @@ Item {
     property int rackBank: 0                           // which ten slots of the rack are shown (PRO and up have more than ten)
     property bool rack: settings.rackDefault           // the PLUGIN RACK of the selected channel, under the action bar
     property bool rackCompact: settings.rackCompactDefault   // one line of chips instead of the cards
+    // THE STACK: the first four plug-in slots of a channel, on the strip itself, numbered in the order the sound passes them (1 -> 2 -> 3 -> 4).
+    // They are the same slots as 01-04 of the PLUGIN RACK. Empty slot: click to choose (REMBAX Audio and AMFBIX Audio plug-ins first, by brand).
+    // Filled slot: click opens it, right-click the menu (bypass, clear, replace). Violet = on, grey = bypassed, amber = waiting for its file.
+    component StripStack: Column { id: sk; property int strip: 0; property var plugs: []; spacing: 1
+        signal pick(int slot, bool full, Item at)
+        Text { width: sk.width; horizontalAlignment: Text.AlignHCenter; text: i18n.t("STACK", i18n.lang) + "  1 › 2 › 3 › 4"; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 6; font.bold: true; font.letterSpacing: 1; elide: Text.ElideRight }
+        Repeater { model: 4
+            delegate: Rectangle { id: sl; objectName: "stack" + sk.strip + "_" + (index + 1); width: sk.width; height: 12; radius: 3
+                readonly property var p: sk.plugs && sk.plugs.length > index ? sk.plugs[index] : null
+                readonly property bool full: !!(p && p.kind)
+                readonly property string brand: !full ? "" : /rembax/i.test(p.name) ? "REMBAX" : /amfbix/i.test(p.name) ? "AMFBIX" : ""
+                color: !full ? Theme.ov(slH.hovered ? 0.12 : 0.05) : p.pending ? Qt.rgba(0.984, 0.749, 0.141, 0.16) : p.bypass ? Theme.ov(0.05) : Qt.rgba(0.6, 0.4, 1, slH.hovered ? 0.34 : 0.22)
+                border.width: 1; border.color: !full ? Theme.lineSoft : p.pending ? Theme.amber : p.bypass ? Theme.lineSoft : "#a78bfa"
+                Text { id: slN; x: 3; anchors.verticalCenter: parent.verticalCenter; text: index + 1; color: sl.full && !sl.p.bypass ? "#a78bfa" : Theme.dim; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                Text { anchors.left: slN.right; anchors.leftMargin: 3; anchors.right: parent.right; anchors.rightMargin: 2; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                    text: sl.full ? i18n.t(sl.p.name ?? "", i18n.lang) : "+ " + i18n.t("add", i18n.lang); color: !sl.full ? Theme.dim : sl.p.pending ? Theme.amber : sl.p.bypass ? Theme.muted : Theme.ink; font.family: Theme.mono; font.pixelSize: 7; font.bold: sl.full }
+                HoverHandler { id: slH; cursorShape: Qt.PointingHandCursor }
+                ToolTip.visible: slH.hovered; ToolTip.delay: 500
+                ToolTip.text: i18n.t("STACK ", i18n.lang) + (index + 1) + ": " + (sl.full ? i18n.t(sl.p.name ?? "", i18n.lang) + (sl.p.bypass ? i18n.t(" (bypassed)", i18n.lang) : "") + i18n.t("  ·  click: open  ·  right-click: menu", i18n.lang) : i18n.t("empty  ·  click: add a plug-in", i18n.lang))
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: function (m) { sk.pick(index, sl.full && m.button === Qt.LeftButton, sl) } } } } }
+    // a click on a stack slot. open: the slot is filled and was left-clicked (its own window, or the AMFB panel); otherwise the stack menu
+    function stackPick(strip, slot, open, at) {
+        engine.selectedStrip = strip
+        const p = engine.plugins(strip)[slot]
+        if (open && p && p.kind) { if (p.builtIn) { chooser.slot = slot; chooser.open(); return } if (!(p.vst && !p.pending && engine.openPluginWindow(strip, slot))) plugEd.openFor(strip, slot, p.kind, p.name); return }
+        stackMenu.strip = strip; stackMenu.slot = slot; stackMenu.full = !!(p && p.kind); stackMenu.bypassed = !!(p && p.bypass)
+        const pt = at ? at.mapToItem(page, 0, at.height) : Qt.point(40, 80); stackMenu.popup(page, Math.min(pt.x, page.width - stackMenu.width - 4), Math.min(pt.y, page.height - 260))
+    }
     component ModKey: Rectangle { id: mk; property string label; property bool lit: false; property color tint: Theme.cyan; readonly property color ht: Theme.harm(tint); property color litText: "#000"; signal clicked()
         implicitWidth: 56; implicitHeight: 24; radius: 8; color: lit ? ht : Theme.ov(0.06); border.width: 1; border.color: lit ? Qt.rgba(ht.r, ht.g, ht.b, 0.9) : (mkH.hovered ? Qt.rgba(ht.r, ht.g, ht.b, 0.55) : Theme.lineSoft)
         gradient: Gradient { GradientStop { position: 0; color: mk.lit ? Qt.rgba(mk.ht.r, mk.ht.g, mk.ht.b, 0.85) : Theme.ov(mkH.hovered ? 0.11 : 0.07) } GradientStop { position: 1; color: mk.lit ? Qt.rgba(mk.ht.r, mk.ht.g, mk.ht.b, 0.62) : Theme.ov(0.03) } }
@@ -101,7 +141,7 @@ Item {
     function stripKind(i, name) { const ic = lay.icons || {}; if (ic[i] !== undefined && ic[i] !== null) return kinds[ic[i]]; const n = (name || "").toLowerCase()
         return /gtr|guitar|bass|key|piano|synth|inst|di\b/.test(n) ? "inst" : /fx|rev|delay|echo|ret/.test(n) ? "fx" : /iem|phone|mon|hp/.test(n) ? "phones" : "mic" }
     function cycleKind(i, name) { const ic = Object.assign({}, lay.icons || {}); ic[i] = (kinds.indexOf(stripKind(i, name)) + 1) % kinds.length; setLay("icons", ic) }
-    readonly property var layDefault: ({ stripW: 124, rec: true, auto: true, fx: true, eq: true, phase: true, easy: true, masterVu: true })
+    readonly property var layDefault: ({ stripW: 124, rec: true, auto: true, fx: true, eq: true, phase: true, easy: true, masterVu: true, stack: true })
     readonly property var lay: { const d = Object.assign({}, layDefault); let o = {}; try { o = JSON.parse(settings.mixerLayout || "{}") || {} } catch (e) { o = {} }
         for (const k in d) { if (k === "stripW") { const w = Number(o.stripW); if (isFinite(w) && w >= 96 && w <= 180) d.stripW = Math.round(w) } else if (typeof o[k] === "boolean") d[k] = o[k] } return d }
     function setLay(k, v) { const o = Object.assign({}, lay); o[k] = v; settings.mixerLayout = JSON.stringify(o) }
@@ -124,7 +164,8 @@ Item {
     property bool showAi: true      // the AI chip: automix (gain sharing between open microphones) + the gain it applies right now
     Connections { target: engine; function onBusesChanged() { page.sendsTick++ } function onRoutingChanged() { page.sendsTick++ } function onStateChanged() { page.sendsTick++ } }
     property var selPlugins: engine.plugins(sel)
-    Connections { target: engine; enabled: page.visible; function onStripsChanged() { page.selPlugins = engine.plugins(page.sel) } function onSelectedStripChanged() { page.selPlugins = engine.plugins(page.sel) } }
+    property int stackTick: 0   // the racks changed: the STACK of every strip reads its four slots again
+    Connections { target: engine; enabled: page.visible; function onStripsChanged() { page.selPlugins = engine.plugins(page.sel); page.stackTick++ } function onSelectedStripChanged() { page.selPlugins = engine.plugins(page.sel) } }
     property bool staleWhileHidden: false   // a strip changed while the page was hidden: re-read the sends and plugins once on re-open, not on every re-open
     Connections { target: engine; enabled: !page.visible; function onStripsChanged() { page.staleWhileHidden = true } function onSelectedStripChanged() { page.staleWhileHidden = true } }
     onVisibleChanged: {
@@ -155,11 +196,11 @@ Item {
         Menu {   // ADD AN EFFECT: every built-in effect the LOCAL STORE has on, into this channel's rack, with its panel opened
             palette.window: Theme.cardSolid; palette.windowText: Theme.ink; palette.base: Theme.cardSolid; palette.text: Theme.ink; palette.button: Theme.cardRaised; palette.buttonText: Theme.ink; palette.highlight: Theme.accent; palette.highlightedText: "#000"; palette.light: Theme.cardRaised; palette.midlight: Theme.cardRaised; palette.mid: Theme.line; palette.dark: Theme.line; palette.disabled.windowText: Theme.dim; palette.disabled.text: Theme.dim; id: fxMenu; objectName: "stripFxMenu" + more.s; property int strip: more.s; title: i18n.t("Add an effect", i18n.lang)
             // by kind, six short lists (forty effects in one list run off the bottom of the screen); anything new lands in OTHER
-            readonly property var groups: ({ "EQ / TONE": ["dyneq", "dualeq", "automiceq", "mseq", "isoeq", "wshape", "exciter", "subsynth"], "DYNAMICS": ["opto", "glue", "multiband", "maximizer", "transient", "deesser", "desquash", "peakremover", "barrier", "rider", "clean", "antifeedback"],
+            readonly property var groups: ({ "EQ / TONE": ["dyneq", "dualeq", "automiceq", "mseq", "isoeq", "wshape", "exciter", "subsynth"], "DYNAMICS": ["opto", "glue", "multiband", "maximizer", "transient", "deesser", "desquash", "peakremover", "barrier", "rider", "clean", "antifeedback", "dehiss"],
                 "SATURATION / AMPS": ["analog", "drive", "tubeamp", "preamp", "postamp", "regulator", "protect", "tape", "convclip", "crusher"], "MODULATION": ["chorus", "flanger", "phaser", "tremolo", "wah", "mod", "autopan", "pitch", "doubler"],
-                "SPACE / DELAY": ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"], "SPATIAL / UTILITY": ["iamfelement", "iamfrender", "imager", "sampler"] })
+                "SPACE / DELAY": ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"], "SPATIAL / UTILITY": ["cinema", "iamfelement", "iamfrender", "imager", "sampler"], "I/O FRAME": ["aec", "hybrid", "logic"] })
             function groupOf(kind) { const k = kind.replace("fx:", ""); for (const g in groups) if (groups[g].indexOf(k) >= 0) return g; return "OTHER" }
-            Instantiator { model: { const all = engine.pluginCatalog().filter(x => x.fx), names = ["EQ / TONE", "DYNAMICS", "SATURATION / AMPS", "MODULATION", "SPACE / DELAY", "SPATIAL / UTILITY", "OTHER"]; return names.filter(n => all.some(x => fxMenu.groupOf(x.kind) === n)) }
+            Instantiator { model: { const all = engine.pluginCatalog().filter(x => x.fx), names = ["EQ / TONE", "DYNAMICS", "SATURATION / AMPS", "MODULATION", "SPACE / DELAY", "SPATIAL / UTILITY", "I/O FRAME", "OTHER"]; return names.filter(n => all.some(x => fxMenu.groupOf(x.kind) === n)) }
                 delegate: Menu { palette.window: Theme.cardSolid; palette.windowText: Theme.ink; palette.base: Theme.cardSolid; palette.text: Theme.ink; palette.button: Theme.cardRaised; palette.buttonText: Theme.ink; palette.highlight: Theme.accent; palette.highlightedText: "#000"; palette.light: Theme.cardRaised; palette.midlight: Theme.cardRaised; palette.mid: Theme.line; palette.dark: Theme.line; palette.disabled.windowText: Theme.dim; palette.disabled.text: Theme.dim;  id: fxGroup; required property string modelData; title: i18n.t(modelData, i18n.lang)
                     property bool wanted: false; onAboutToShow: wanted = true   // BUILT WHEN FIRST OPENED: the effect and sample lists are made when their sub-menu opens, not with the strip menu (300 ms a strip)
                     Instantiator { active: fxGroup.wanted; model: engine.pluginCatalog().filter(x => x.fx && fxMenu.groupOf(x.kind) === fxGroup.modelData)
@@ -461,15 +502,34 @@ Item {
                                     Text { text: i18n.t(modelData.text ?? "", i18n.lang) + (modelData.units ? " " + modelData.units : ""); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 8; Layout.preferredWidth: 90; elide: Text.ElideRight }
                                     Rectangle { implicitWidth: 16; implicitHeight: 14; radius: 2; color: Theme.ov(0.08); Text { anchors.centerIn: parent; text: "↺"; color: Theme.muted; font.pixelSize: 9 } MouseArea { anchors.fill: parent; onClicked: engine.setPluginParam(page.sel, paramsPop.slot, modelData.id, modelData.default) } } } } } }
                     Text { visible: paramsPop.model.length === 0; text: i18n.t("This plug-in exposes no parameters.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 } } }
-            Menu { palette.window: Theme.cardSolid; palette.windowText: Theme.ink; palette.base: Theme.cardSolid; palette.text: Theme.ink; palette.button: Theme.cardRaised; palette.buttonText: Theme.ink; palette.highlight: Theme.accent; palette.highlightedText: "#000"; palette.light: Theme.cardRaised; palette.midlight: Theme.cardRaised; palette.mid: Theme.line; palette.dark: Theme.line; palette.disabled.windowText: Theme.dim; palette.disabled.text: Theme.dim;  id: chooser; property int slot: 0; width: 300
-                Repeater { model: { engine.vstCount; return engine.pluginCatalog() } delegate: MenuItem { text: (modelData.builtIn ? "" : modelData.fx ? i18n.t("FX · ", i18n.lang) : (modelData.format || "VST3") + " · ") + i18n.t(modelData.name ?? "", i18n.lang) + (modelData.vendor ? "  — " + modelData.vendor : ""); onTriggered: { engine.setPlugin(page.sel, chooser.slot, modelData.kind); if (!modelData.builtIn) plugEd.openFor(page.sel, chooser.slot, modelData.kind, modelData.name) } } }   // a VST or an effect opens in the AMFB panel at once
-                MenuItem { visible: engine.vstCount === 0; enabled: false; text: engine.vstScanning ? i18n.t("Looking for VST plug-ins …", i18n.lang) : i18n.t("No VST3 / VST2 plug-ins found: add folders on PLUGINS", i18n.lang) }
-                MenuItem { objectName: "rackProQ"; text: i18n.t("Add Pro-Q (your installed FabFilter plug-in)", i18n.lang); onTriggered: page.addProQ(page.sel, chooser.slot) }
-                MenuItem { enabled: false; text: i18n.t("FabFilter and Pro-Q are trademarks of FabFilter; not affiliated", i18n.lang) }
-                MenuItem { text: i18n.t("Rescan VST plug-ins", i18n.lang) + "  (" + engine.vstCount + ")"; onTriggered: settings.rescanVst() }
+            // THE RACK'S CHOOSER (PluginChooser.qml): kinds on the left, the choices as cards, FIND across all of them. It used to be one
+            // menu of some eighty lines (the channel stages, every effect and every VST found) that ran off the screen.
+            PluginChooser { id: chooser; strip: page.sel
+                onPicked: function (kind, name, builtIn) { if (!builtIn) plugEd.openFor(page.sel, chooser.slot, kind, name) }   // a VST or an effect opens in the AMFB panel at once
+                onProQ: page.addProQ(page.sel, chooser.slot) }
+            // THE STACK MENU: what goes into slot 1-4 of a channel. The user's own brands first (found by the plug-in scan, by vendor or name), then everything else.
+            Menu { id: stackMenu; objectName: "stackMenu"; property int strip: 0; property int slot: 0; property bool full: false; property bool bypassed: false; width: 300
+                palette.window: Theme.cardSolid; palette.windowText: Theme.ink; palette.base: Theme.cardSolid; palette.text: Theme.ink; palette.button: Theme.cardRaised; palette.buttonText: Theme.ink; palette.highlight: Theme.accent; palette.highlightedText: "#000"; palette.light: Theme.cardRaised; palette.midlight: Theme.cardRaised; palette.mid: Theme.line; palette.dark: Theme.line; palette.disabled.windowText: Theme.dim; palette.disabled.text: Theme.dim
+                readonly property var found: { engine.vstCount; return engine.vstCatalog() }
+                function ofBrand(re, notRe) { const r = []; for (const q of found) { const t = (q.vendor || "") + " " + (q.name || ""); if (re.test(t) && !(notRe && notRe.test(t))) r.push(q) } return r }
+                readonly property var rembax: ofBrand(/rembax/i)
+                readonly property var amfbix: ofBrand(/amfbix|amfb|amf x1|high res tuned/i, /rembax/i)
+                function put(q) { engine.setPlugin(strip, slot, q.kind); if (!engine.openPluginWindow(strip, slot)) plugEd.openFor(strip, slot, q.kind, q.name) }
+                MenuItem { enabled: false; text: i18n.t("STACK ", i18n.lang) + (stackMenu.slot + 1) + i18n.t(" of 4  ·  CH ", i18n.lang) + (stackMenu.strip + 1 < 10 ? "0" : "") + (stackMenu.strip + 1) }
                 MenuSeparator {}
-                MenuItem { text: i18n.t("Bypass / enable", i18n.lang); onTriggered: { var p = engine.plugins(page.sel)[chooser.slot]; if (p.kind) engine.setPluginBypass(page.sel, chooser.slot, !p.bypass) } }
-                MenuItem { text: i18n.t("Clear slot", i18n.lang); onTriggered: engine.setPlugin(page.sel, chooser.slot, "") }
+                MenuItem { enabled: false; text: "REMBAX Audio" }
+                Repeater { model: stackMenu.rembax; delegate: MenuItem { objectName: "stackRembax" + index; text: "    " + modelData.name + (modelData.format ? "  ·" + modelData.format : ""); onTriggered: stackMenu.put(modelData) } }
+                MenuItem { visible: stackMenu.rembax.length === 0; height: visible ? implicitHeight : 0; enabled: false; text: "    " + (engine.vstScanning ? i18n.t("looking for plug-ins …", i18n.lang) : i18n.t("not found on this computer", i18n.lang)) }
+                MenuItem { enabled: false; text: "AMFBIX Audio" }
+                Repeater { model: stackMenu.amfbix; delegate: MenuItem { objectName: "stackAmfbix" + index; text: "    " + modelData.name + (modelData.format ? "  ·" + modelData.format : ""); onTriggered: stackMenu.put(modelData) } }
+                MenuItem { visible: stackMenu.amfbix.length === 0; height: visible ? implicitHeight : 0; enabled: false; text: "    " + (engine.vstScanning ? i18n.t("looking for plug-ins …", i18n.lang) : i18n.t("not found on this computer", i18n.lang)) }
+                MenuSeparator {}
+                MenuItem { objectName: "stackMore"; text: i18n.t("AmF X1 effects and other plug-ins ›", i18n.lang); onTriggered: { chooser.slot = stackMenu.slot; chooser.open() } }
+                MenuItem { text: i18n.t("Rescan VST plug-ins", i18n.lang) + "  (" + engine.vstCount + ")"; onTriggered: settings.rescanVst() }
+                MenuItem { visible: stackMenu.full; height: visible ? implicitHeight : 0; text: stackMenu.bypassed ? i18n.t("Switch on", i18n.lang) : i18n.t("Bypass", i18n.lang); onTriggered: engine.setPluginBypass(stackMenu.strip, stackMenu.slot, !stackMenu.bypassed) }
+                MenuItem { visible: stackMenu.full && stackMenu.slot < 3; height: visible ? implicitHeight : 0; text: i18n.t("Move down (later in the chain)", i18n.lang); onTriggered: engine.movePlugin(stackMenu.strip, stackMenu.slot, stackMenu.slot + 1) }
+                MenuItem { visible: stackMenu.full && stackMenu.slot > 0; height: visible ? implicitHeight : 0; text: i18n.t("Move up (earlier in the chain)", i18n.lang); onTriggered: engine.movePlugin(stackMenu.strip, stackMenu.slot, stackMenu.slot - 1) }
+                MenuItem { objectName: "stackClear"; visible: stackMenu.full; height: visible ? implicitHeight : 0; text: i18n.t("Clear slot", i18n.lang); onTriggered: engine.setPlugin(stackMenu.strip, stackMenu.slot, "") }
             }
             AppPicker { id: stripPicker }
             Dialog { id: confirmReset; title: i18n.t("Reset every fader?", i18n.lang); modal: true; standardButtons: Dialog.Ok | Dialog.Cancel; anchors.centerIn: Overlay.overlay; onAccepted: engine.resetFaders(); Text { text: i18n.t("All 32 strips and the master go to 0 dB, pans to centre. Mutes, solos and DSP stay.", i18n.lang); color: Theme.ink; font.family: Theme.mono; font.pixelSize: 9; wrapMode: Text.WordWrap; width: 300 } }
@@ -485,11 +545,11 @@ Item {
                     MKey { objectName: "layoutReset"; implicitWidth: 120; label: "RESET LAYOUT"; hue: Theme.amber; onHit: { settings.mixerLayout = ""; page.showTone = true; page.showInput = true; page.showPan = true; page.rack = true; page.sidePanel = true; page.monitorPanel = true } }
                     MKey { objectName: "layoutDone"; implicitWidth: 70; label: "DONE"; hue: Theme.cyan; on: true; onHit: page.editing = false } }
                 Flow { Layout.fillWidth: true; spacing: 6
-                    Repeater { model: [["STRIP", "TONE KNOBS", "p", "showTone"], ["STRIP", "INPUT", "p", "showInput"], ["STRIP", "PAN", "p", "showPan"],
+                    Repeater { model: [["STRIP", "TONE KNOBS", "p", "showTone"], ["STRIP", "INPUT", "p", "showInput"], ["STRIP", "PAN", "p", "showPan"], ["STRIP", "STACK 1-4", "l", "stack"],
                                        ["BESIDE THE FADER", "REC", "l", "rec"], ["BESIDE THE FADER", "AUTO", "l", "auto"], ["BESIDE THE FADER", "FX", "l", "fx"], ["BESIDE THE FADER", "EQ", "l", "eq"], ["BESIDE THE FADER", "PHASE", "l", "phase"], ["BESIDE THE FADER", "EASY KEYS", "l", "easy"],
                                        ["PANELS", "PLUG-IN RACK", "p", "rack"], ["PANELS", "CHANNEL OVERVIEW", "p", "sidePanel"], ["PANELS", "MASTER VU", "l", "masterVu"], ["PANELS", "MONITOR", "p", "monitorPanel"]]
                         delegate: Row { spacing: 4
-                            Text { visible: index === 0 || modelData[0] !== ["STRIP", "STRIP", "STRIP", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "PANELS", "PANELS", "PANELS", "PANELS"][index - 1]; anchors.verticalCenter: parent.verticalCenter; text: i18n.t(modelData[0], i18n.lang) + ":"; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8; font.bold: true; rightPadding: 2; leftPadding: index ? 10 : 0 }
+                            Text { visible: index === 0 || modelData[0] !== ["STRIP", "STRIP", "STRIP", "STRIP", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "BESIDE THE FADER", "PANELS", "PANELS", "PANELS", "PANELS"][index - 1]; anchors.verticalCenter: parent.verticalCenter; text: i18n.t(modelData[0], i18n.lang) + ":"; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8; font.bold: true; rightPadding: 2; leftPadding: index ? 10 : 0 }
                             MKey { objectName: "layout_" + modelData[3]; implicitWidth: Math.max(60, modelData[1].length * 7 + 18); label: modelData[1]; hue: Theme.cyan
                                 on: modelData[2] === "l" ? !!page.lay[modelData[3]] : !!page[modelData[3]]
                                 onHit: { if (modelData[2] === "l") page.setLay(modelData[3], !page.lay[modelData[3]]); else page[modelData[3]] = !page[modelData[3]] } } } } }
@@ -537,22 +597,29 @@ Item {
                         Rectangle { implicitWidth: 18; implicitHeight: 14; radius: 3; color: Theme.ov(0.08); Text { anchors.centerIn: parent; text: "›"; color: Theme.ink; font.pixelSize: 10 } MouseArea { anchors.fill: parent; onClicked: page.rackBank = Math.min(Math.ceil(engine.pluginSlotLimit / 10) - 1, page.rackBank + 1) } } }
  }   // (the signal chain line moved to the title's tooltip: it ran out of the rack bar)
                 Repeater { model: page.selPlugins.slice(page.rackBank * 10, page.rackBank * 10 + 10)   // ten slots at a time; the bank buttons page through the rest
+                    // THE STACK: slots 1, 2, 3 and 4 are always drawn, in the order the sound passes them (1 › 2 › 3 › 4), named by what is in them;
+                    // an empty one says "+ insert" and opens the stack menu (REMBAX Audio and AMFBIX Audio first). Beyond the stack:
                     // one card for each effect that is in (the empty slots are not drawn: ADD EFFECT at the end fills the next one);
                     // the small keys (move, open, remove) show when the pointer is over the card
-                    delegate: Rectangle { id: rcard; objectName: "rackCard" + modelData.slot; visible: !empty; Layout.preferredWidth: 132; Layout.fillHeight: true; Layout.topMargin: 7; Layout.bottomMargin: 7; radius: 6
+                    delegate: Rectangle { id: rcard; objectName: "rackCard" + modelData.slot; visible: !empty || inStack; Layout.preferredWidth: 132; Layout.fillHeight: true; Layout.topMargin: 7; Layout.bottomMargin: 7; radius: 6
+                        readonly property bool inStack: modelData.slot < 4   // THE STACK
                         readonly property bool empty: !modelData.kind
                         readonly property bool hot: rcHov.hovered
                         HoverHandler { id: rcHov }
-                        color: modelData.pending ? Qt.rgba(0.984, 0.749, 0.141, 0.12) : modelData.bypass ? Theme.ov(0.05) : Theme.ov(0.09)
-                        border.color: modelData.pending ? Theme.amber : hot ? "#a78bfa" : Theme.line
-                        Rectangle { x: 1; y: 4; width: 3; height: parent.height - 8; radius: 1.5; color: modelData.pending ? Theme.amber : modelData.bypass ? Theme.dim : "#a78bfa" }
+                        color: empty ? Theme.ov(hot ? 0.07 : 0.03) : modelData.pending ? Qt.rgba(0.984, 0.749, 0.141, 0.12) : modelData.bypass ? Theme.ov(0.05) : Theme.ov(0.09)
+                        border.color: modelData.pending ? Theme.amber : hot ? "#a78bfa" : empty ? Theme.lineSoft : Theme.line
+                        Rectangle { x: 1; y: 4; width: 3; height: parent.height - 8; radius: 1.5; color: empty ? Theme.lineSoft : modelData.pending ? Theme.amber : modelData.bypass ? Theme.dim : "#a78bfa" }
+                        Text { visible: rcard.inStack && modelData.slot < 3; anchors.left: parent.right; anchors.leftMargin: -1; anchors.verticalCenter: parent.verticalCenter; width: 8; horizontalAlignment: Text.AlignHCenter; text: "›"; color: "#a78bfa"; font.pixelSize: 11; font.bold: true; z: 2 }   // 1 › 2 › 3 › 4
                         ColumnLayout { anchors.fill: parent; anchors.margins: 4; anchors.leftMargin: 9; spacing: 2
                             RowLayout { Layout.fillWidth: true; spacing: 2
-                                Text { text: (modelData.slot + 1 < 10 ? "0" : "") + (modelData.slot + 1); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                Text { text: rcard.inStack ? i18n.t("STACK", i18n.lang) + " " + (modelData.slot + 1) : (modelData.slot + 1 < 10 ? "0" : "") + (modelData.slot + 1); color: rcard.inStack && !empty ? "#a78bfa" : Theme.dim; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                Text { visible: !empty && /rembax|amfbix/i.test(modelData.name ?? ""); text: /rembax/i.test(modelData.name ?? "") ? "REMBAX" : "AMFBIX"; color: Theme.amber; font.family: Theme.mono; font.pixelSize: 6; font.bold: true }
                                 Item { Layout.fillWidth: true }
                                 Rectangle { visible: !empty; implicitWidth: 24; implicitHeight: 11; radius: 2; color: modelData.pending ? Theme.amber : modelData.bypass ? Theme.ov(0.1) : Theme.emerald; Text { anchors.centerIn: parent; text: modelData.pending ? i18n.t("WAIT", i18n.lang) : modelData.bypass ? i18n.t("BYP", i18n.lang) : i18n.t("ON", i18n.lang); color: modelData.bypass && !modelData.pending ? Theme.muted : "#000"; font.family: Theme.mono; font.pixelSize: 6; font.bold: true } MouseArea { anchors.fill: parent; enabled: !modelData.pending; onClicked: engine.setPluginBypass(page.sel, modelData.slot, !modelData.bypass) } } }
                             Text { Layout.fillWidth: true; text: empty ? i18n.t("+ insert", i18n.lang) : (modelData.name + (modelData.format ? "  ·" + modelData.format : "")); color: empty ? Theme.dim : modelData.pending ? Theme.amber : modelData.bypass ? Theme.muted : Theme.ink; font.family: Theme.mono; font.pixelSize: 8; font.bold: !empty; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
-                                MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: function (m) { engine.selectedStrip = page.sel; if (m.button === Qt.RightButton && !empty) { engine.setPluginBypass(page.sel, modelData.slot, !modelData.bypass); return } chooser.slot = modelData.slot; chooser.open() } } }
+                                MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: function (m) { engine.selectedStrip = page.sel; if (m.button === Qt.RightButton && !empty) { engine.setPluginBypass(page.sel, modelData.slot, !modelData.bypass); return }
+                                    if (empty) { page.stackPick(page.sel, modelData.slot, false, rcard); return }   // an empty stack slot: the stack menu (the brands first)
+                                    chooser.slot = modelData.slot; chooser.open() } } }
                             RowLayout { Layout.fillWidth: true; spacing: 2; visible: !empty; opacity: rcard.hot || modelData.pending ? 1 : 0.0
                                 Rectangle { implicitWidth: 14; implicitHeight: 12; radius: 2; color: Theme.ov(0.08); Text { anchors.centerIn: parent; text: "‹"; color: Theme.muted; font.pixelSize: 9 } MouseArea { anchors.fill: parent; enabled: modelData.slot > 0; onClicked: engine.movePlugin(page.sel, modelData.slot, modelData.slot - 1) } }
                                 Rectangle { implicitWidth: 14; implicitHeight: 12; radius: 2; color: Theme.ov(0.08); Text { anchors.centerIn: parent; text: "›"; color: Theme.muted; font.pixelSize: 9 } MouseArea { anchors.fill: parent; enabled: modelData.slot < engine.pluginSlotLimit - 1; onClicked: engine.movePlugin(page.sel, modelData.slot, modelData.slot + 1) } }
@@ -583,6 +650,7 @@ Item {
                     // on a short window (1366 x 768, 1280 x 720) they keep the height a strip needs and scroll up and down instead of
                     // being cut off at the bottom
                     id: stripsFlick; objectName: "stripsFlick"
+                    onHeightChanged: page.stripViewH = Math.round(height); Component.onCompleted: page.stripViewH = Math.round(height)
                     anchors.fill: parent; anchors.margins: 8
                     contentWidth: strips.implicitWidth; contentHeight: Math.max(height, page.stripMinH)
                     flickableDirection: Flickable.HorizontalAndVerticalFlick; boundsBehavior: Flickable.StopAtBounds
@@ -633,9 +701,13 @@ Item {
                                         Text { Layout.alignment: Qt.AlignHCenter; text: i18n.t("UNLOCK ›", i18n.lang); color: Theme.cyan; font.family: Theme.mono; font.pixelSize: 7 } }
                                     MouseArea { anchors.fill: parent; onClicked: page.go("renew") } }
                                 ColumnLayout {
+                                    id: stripCol
                                     anchors.fill: parent; anchors.margins: 4; anchors.topMargin: 6; spacing: 3
+                                    readonly property int room: page.stripViewH - 380 - (stk.visible ? stk.height + 4 : 0) - (tone.visible ? tone.height + 3 : 0)   // what is left for the easy keys and the big VU
+                                    readonly property bool easyRoom: room >= 78
                                     function needs() { if (stripItem.inBank && implicitHeight + 12 > page.stripNeed) page.stripNeed = Math.ceil(implicitHeight + 12) }
                                     onImplicitHeightChanged: needs(); Component.onCompleted: needs()
+                                    readonly property int nt: page.needTick; onNtChanged: needs()
                                     // THE NAME PLATE: the channel number and its name, large, on the channel's own colour
                                     // 1.27: a coloured tab: the strip's kind (mic / instrument / FX / headphones; click to change), its number, its name
                                     Rectangle { Layout.fillWidth: true; implicitHeight: 32; radius: Theme.radiusS; color: Qt.rgba(stripItem.sc.r, stripItem.sc.g, stripItem.sc.b, st && st.effectiveMute ? 0.30 : 0.92)
@@ -652,13 +724,24 @@ Item {
                                         Popup { id: inPop; y: parent.height + 2; width: 190; padding: 6; modal: false; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                                             property var progs: []; onAboutToShow: progs = apps.programs()   // APP CAPTURE: the programs that play sound now
                                             background: Rectangle { radius: 6; color: Theme.cardRaised; border.color: Theme.emerald }
-                                            contentItem: ColumnLayout { spacing: 2
+                                            contentItem: ColumnLayout { id: inCol; spacing: 2
                                                 Text { text: i18n.t("INPUT → CH ", i18n.lang) + (index + 1); color: Theme.emerald; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                                // PORT: the inputs of the running device. On an audio interface they are its XLR / line sockets ("XLR 1" ...); a green dot = that
+                                                // port carries a signal now. AUTO: this channel follows the port that carries the signal (nothing can see a cable, only a signal).
+                                                property var ports: []; readonly property bool xlr: (inPop.visible, engine.inputIsInterface())
+                                                Timer { interval: 200; repeat: true; running: inPop.visible; triggeredOnStart: true; onTriggered: inCol.ports = engine.inputPorts() }
+                                                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: (inCol.xlr ? i18n.t("XLR PORT", i18n.lang) : i18n.t("PORT", i18n.lang)) + (engine.inputDeviceName !== "" ? "  ·  " + engine.inputDeviceName : ""); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 6; font.bold: true }
                                                 Flow { Layout.fillWidth: true; spacing: 3
+                                                    Rectangle { objectName: "inPortAuto" + index; readonly property bool on: (engine.inputRoutes, engine.xlrAuto(page.sel)); visible: engine.deviceInputs > 1; implicitWidth: 34; implicitHeight: 16; radius: 3; color: on ? Theme.cyan : Theme.ov(0.08); border.color: Theme.cyan
+                                                        Text { anchors.centerIn: parent; text: i18n.t("AUTO", i18n.lang); color: parent.on ? "#000" : Theme.cyan; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                                        ToolTip.visible: apH.hovered; ToolTip.delay: 400; ToolTip.text: i18n.t("AUTO: this channel moves to the port that carries a signal when its own port has been silent for 1.5 seconds", i18n.lang); HoverHandler { id: apH }
+                                                        MouseArea { anchors.fill: parent; onClicked: engine.setXlrAuto(page.sel, !parent.on) } }
                                                     Repeater { model: Math.max(0, engine.deviceInputs) + 1
-                                                        delegate: Rectangle { property int inp: index - 1; implicitWidth: 30; implicitHeight: 16; radius: 3; color: engine.inputRoutes[page.sel] === inp ? Theme.emerald : Theme.ov(0.08)
-                                                            Text { anchors.centerIn: parent; text: inp < 0 ? "—" : inp + 1; color: engine.inputRoutes[page.sel] === inp ? "#000" : Theme.ink; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
-                                                            MouseArea { anchors.fill: parent; onClicked: { engine.setInputRoute(page.sel, inp); inPop.close() } } } }
+                                                        delegate: Rectangle { property int inp: index - 1; readonly property var pt: inp >= 0 && inp < inCol.ports.length ? inCol.ports[inp] : null
+                                                            objectName: "inPort" + inp; implicitWidth: inCol.xlr && inp >= 0 ? 40 : 30; implicitHeight: 16; radius: 3; color: engine.inputRoutes[page.sel] === inp ? Theme.emerald : Theme.ov(0.08)
+                                                            Text { anchors.centerIn: parent; text: inp < 0 ? "—" : (inCol.xlr ? "XLR " : "") + (inp + 1); color: engine.inputRoutes[page.sel] === inp ? "#000" : Theme.ink; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                                                            Rectangle { visible: !!(parent.pt && parent.pt.live); anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 1; width: 5; height: 5; radius: 2.5; color: "#22e06b"; border.width: 1; border.color: "#000" }   // signal on this port
+                                                            MouseArea { anchors.fill: parent; onClicked: { engine.setXlrAuto(page.sel, false); engine.setInputRoute(page.sel, inp); inPop.close() } } } }
                                                     Text { visible: engine.deviceInputs <= 0; text: i18n.t("no device open", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 } }
                                                 // A PROGRAM on this strip (APP CAPTURE): mono here, or stereo here and on the next strip
                                                 RowLayout { Layout.fillWidth: true; Layout.topMargin: 4; spacing: 4
@@ -683,7 +766,7 @@ Item {
                                     Rectangle { objectName: "ytBadge" + index; visible: apps.youtubeStrips.indexOf(index) >= 0; Layout.fillWidth: true; implicitHeight: 14; radius: 3; color: Qt.rgba(1, 0, 0, 0.22); border.color: "#ff3b3b"
                                         Text { anchors.fill: parent; anchors.leftMargin: 3; anchors.rightMargin: 3; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: i18n.t("YOUTUBE", i18n.lang) + (apps.youtubeTitle !== "" ? " · " + apps.youtubeTitle : ""); color: "#ff6b6b"; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
                                         ToolTip.visible: ytH.hovered; ToolTip.text: (apps.youtubeTitle !== "" ? apps.youtubeTitle + " — " : "") + i18n.t("live only: not recorded", i18n.lang); HoverHandler { id: ytH } }
-                                    StripTone { visible: page.showTone && stripItem.height >= 820; Layout.alignment: Qt.AlignHCenter; strip: index; st: stripItem.st }
+                                    StripTone { id: tone; visible: page.showTone && page.stripViewH >= 820; Layout.alignment: Qt.AlignHCenter; strip: index; st: stripItem.st }
                                     RowLayout { visible: !page.simple; Layout.fillWidth: true; spacing: 2
                                         Rectangle { implicitWidth: 14; implicitHeight: 12; radius: 4; color: st && st.armed ? Qt.rgba(1, 0.165, 0.373, 0.85) : Theme.ov(0.05); border.color: Theme.lineSoft; Text { anchors.centerIn: parent; text: "●"; color: st && st.armed ? "#0b0f14" : Theme.dim; font.pixelSize: 7 } MouseArea { anchors.fill: parent; onClicked: engine.setArmed(index, !(st && st.armed)) } ToolTip.visible: armHov.hovered; ToolTip.text: i18n.t("Arm CH ", i18n.lang) + (index + 1) + i18n.t(" for recording", i18n.lang); HoverHandler { id: armHov } }
                                         Rectangle { implicitWidth: 24; implicitHeight: 12; radius: 4; color: st && st.link ? Theme.harm(stripItem.sc) : Theme.ov(0.05); border.color: Theme.lineSoft; Text { anchors.centerIn: parent; text: index % 2 ? "⟵L" : "L⟶"; color: st && st.link ? "#0b0f14" : Theme.muted; font.family: Theme.mono; font.pixelSize: 6; font.bold: true } MouseArea { anchors.fill: parent; onClicked: engine.setLink(index, !(st && st.link)) } ToolTip.visible: lnkHov.hovered; ToolTip.text: i18n.t("Stereo link with CH ", i18n.lang) + ((index ^ 1) + 1) + i18n.t(": gain, mute, solo follow, pan mirrors", i18n.lang); HoverHandler { id: lnkHov } }
@@ -738,7 +821,10 @@ Item {
                                             label: page.simple ? "MORE" : ""; glyph: page.simple ? "" : "⋯"; onHit: page.openStripMenu(index)
                                         Connections { target: page; function onStripMenuDemoChanged() { if (index !== 0) return; if (page.stripMenuDemo) { page.openStripMenu(0, 120, 40, stripItem); stripMenuL.item.openFx() } else if (stripMenuL.item) { stripMenuL.item.closeFx(); stripMenuL.item.close() } } }
                                         } }   // the ⋯ button and the AI row end here: the VU meter, the sends and the fader belong to the strip
-                                    BigVu { objectName: "stripBigVu" + index; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: Math.max(30, Math.min(stripItem.width - 10, 110)); Layout.preferredHeight: sizeFor(stripItem.height); merged: stripItem.width < 90; lDb: mt ? mt.peakDb : -120; vuDb: mt ? mt.vuDb : -120; rmsDb: mt ? mt.rmsDb : -120; clip: mt ? mt.clip : false }   // the big VU above the fader (the thin IN / OUT / GR meters stay left of it)
+                                    StripStack { id: stk; objectName: "stripStack" + index; visible: page.lay.stack && page.roomStack; Layout.fillWidth: true; strip: index
+                                        plugs: { stripItem.ver; page.stackTick; return visible ? engine.plugins(index).slice(0, 4) : [] }
+                                        onPick: function (slot, open, at) { page.stackPick(index, slot, open, at) } }   // THE STACK: slots 1-4 of this channel's plug-in rack
+                                    BigVu { objectName: "stripBigVu" + index; visible: vuRoom >= 60; readonly property int vuRoom: Math.min(sizeFor(page.stripViewH), stripCol.room - (stripCol.easyRoom ? 78 : 0) - 8); Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: Math.max(30, Math.min(stripItem.width - 10, 110)); Layout.preferredHeight: Math.max(60, vuRoom); merged: stripItem.width < 90; lDb: mt ? mt.peakDb : -120; vuDb: mt ? mt.vuDb : -120; rmsDb: mt ? mt.rmsDb : -120; clip: mt ? mt.clip : false }   // the big VU above the fader (the thin IN / OUT / GR meters stay left of it)
                                     // SENDS ON STRIPS: 8 mini faders (AUX 1-8 or FX 1-8), each with its PRE/POST switch
                                     RowLayout { visible: page.sendView > 0; Layout.fillHeight: true; Layout.fillWidth: true; spacing: 2
                                     Fader { Layout.fillHeight: true; Layout.preferredWidth: 22; value: st ? st.db : 0; remoteHot: remote.touched(index, remote.pulse); inDb: mt ? mt.inDb : -120; outDb: mt ? mt.peakDb : -120; clip: mt ? mt.clip : false; onMoved: function (db) { engine.setGain(index, db) } }   // the channel fader stays next to its sends
@@ -772,8 +858,8 @@ Item {
                                             MKey { objectName: "side_fx" + stripItem.stripIdx; visible: page.lay.fx; implicitWidth: 34; implicitHeight: 24; label: st && st.plugins > 0 ? "FX " + st.plugins : "FX"; hue: "#a78bfa"; on: !!(st && st.plugins > 0); tip: i18n.t("FX: the effects of this channel (plug-in rack)", i18n.lang); onHit: { engine.selectedStrip = stripItem.stripIdx; page.rack = true } }
                                             MKey { objectName: "side_eq" + stripItem.stripIdx; visible: page.lay.eq; implicitWidth: 34; implicitHeight: 24; label: "EQ"; hue: "#4ade80"; on: !!(st && st.eqOn); tip: i18n.t("EQ: open the full equaliser of this channel", i18n.lang); onHit: { engine.selectedStrip = stripItem.stripIdx; page.go("dsp") } }
                                             MKey { objectName: "side_phase" + stripItem.stripIdx; visible: page.lay.phase; implicitWidth: 34; implicitHeight: 24; glyph: "Ø"; hue: "#facc15"; on: !!(st && st.polarity); tip: i18n.t("PHASE: turn this channel round (when two microphones on one source sound thin together)", i18n.lang); onHit: { engine.selectedStrip = stripItem.stripIdx; engine.setPolarity(stripItem.stripIdx, !(st && st.polarity)) } }
-                                            Rectangle { visible: page.lay.easy && (page.lay.rec || page.lay.auto || page.lay.fx || page.lay.eq || page.lay.phase); Layout.fillWidth: true; Layout.topMargin: 2; Layout.bottomMargin: 2; implicitHeight: 1; color: Theme.line }
-                                            Repeater { model: !page.lay.easy ? [] : [["▲", "louder", "Louder: +1 dB"], ["▼", "quieter", "Quieter: -1 dB"], ["0", "zero", "Back to the normal level (0 dB)"], ["↶", "back", "BACK: where this fader was before the last move"]]
+                                            Rectangle { visible: page.lay.easy && stripCol.easyRoom && (page.lay.rec || page.lay.auto || page.lay.fx || page.lay.eq || page.lay.phase); Layout.fillWidth: true; Layout.topMargin: 2; Layout.bottomMargin: 2; implicitHeight: 1; color: Theme.line }
+                                            Repeater { model: !page.lay.easy || !stripCol.easyRoom ? [] : [["▲", "louder", "Louder: +1 dB"], ["▼", "quieter", "Quieter: -1 dB"], ["0", "zero", "Back to the normal level (0 dB)"], ["↶", "back", "BACK: where this fader was before the last move"]]
                                                 delegate: MKey { objectName: "easy_" + modelData[1] + stripItem.stripIdx; implicitWidth: 34; implicitHeight: 24; glyph: modelData[0]; hue: stripItem.sc; tip: i18n.t(modelData[2], i18n.lang)
                                                     can: modelData[1] !== "back" || Math.abs(fadRow.before - fadRow.settled) > 0.05
                                                     onHit: { engine.selectedStrip = stripItem.stripIdx
@@ -932,7 +1018,9 @@ Item {
                 ReadPill { tint: masterMod.lim.on ? Theme.emerald : Theme.amber; text: masterMod.lim.on ? i18n.t("LIMIT ", i18n.lang) + Number(masterMod.lim.ceiling).toFixed(1) + i18n.t(" dBFS", i18n.lang) : i18n.t("LIMITER OFF", i18n.lang) }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 18; radius: 9; visible: engine.windowsSoundAvailable && (engine.windowsMuted || engine.masterDb <= -60); color: Qt.rgba(1, 0.165, 0.373, 0.18); border.color: Theme.danger   // -inf = everything off, Windows' own sound included
                     Text { anchors.centerIn: parent; text: engine.windowsMuted ? i18n.t("ALL OFF · WINDOWS MUTED", i18n.lang) : i18n.t("MASTER OFF", i18n.lang); color: Theme.danger; font.family: Theme.mono; font.pixelSize: 7; font.bold: true } }
-                ModKey { Layout.fillWidth: true; implicitHeight: 20; label: "CLEAR CLIPS"; tint: Theme.muted; onClicked: engine.clearClips() }
+                // CLEAR CLIPS: one click puts out every clip lamp (strips, buses, master). It lights red while a lamp is latched, so it is plain there is something to clear.
+                ModKey { objectName: "clearClipsBtn"; Layout.fillWidth: true; implicitHeight: 20; label: "CLEAR CLIPS"; readonly property bool hot: engine.telv("masterClip", page.tick) === true || (page.tick, engine.clippedStrips() + engine.clippedBuses() > 0)
+                    tint: hot ? Theme.danger : Theme.muted; lit: hot; litText: "#fff"; onClicked: engine.clearClips() }
             }
             // MONITOR: the control room. What the speakers / headphones get after the master meters: a source (master or a bus), level, DIM, MONO, MUTE.
             // The master mix and its meters are not touched: muting the monitor does not mute the show.

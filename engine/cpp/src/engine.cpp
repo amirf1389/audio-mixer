@@ -287,7 +287,8 @@ void Mixer::setAutoLevel(bool on, double target, double maxDb) { if (on && !auto
 void Mixer::setBusProcessor(int k, BusProcessor* p) { if (k >= 0 && k < kMaxBuses) buses_[k].fx = p; }
 void Mixer::setWidth(double w) { width_ = w < 0 ? 0 : w > 2 ? 2 : w; }
 void Mixer::setBusReturn(int b, double db) { if (b >= 0 && b < kMaxBuses) buses_[b].returnLin = db <= -60.0 ? 0.0 : linOf(std::min(db, 10.0)); }
-void Mixer::clearClips() { for (auto& s : strips_) s.meter.state().clearClip(); master_[0].state().clearClip(); master_[1].state().clearClip(); }
+// CLEAR CLIPS: every latched clip lamp goes out: the strips, the master (L and R) and every bus (a bus lamp used to stay red for good)
+void Mixer::clearClips() { for (auto& s : strips_) s.meter.state().clearClip(); for (auto& b : buses_) b.meter.state().clearClip(); master_[0].state().clearClip(); master_[1].state().clearClip(); }
 
 void Mixer::process(const float* const* in, std::size_t frames, float* outL, float* outR, float* const* busOut, const float* extL, const float* extR, const unsigned char* idle) {
   double limMin = 1.0;   // the lowest limiter gain of this call, for the reduction meter
@@ -338,9 +339,9 @@ void Mixer::process(const float* const* in, std::size_t frames, float* outL, flo
           sp.ring[sp.w & 511u] = tmp[i]; sp.dL += (sp.tgtL - sp.dL) * 0.002; sp.dR += (sp.tgtR - sp.dR) * 0.002;
           auto tap = [&sp](double d) { const double p = static_cast<double>(sp.w) - d; const double fl = std::floor(p); const unsigned k = static_cast<unsigned>(static_cast<long long>(fl)); const double fr = p - fl; return sp.ring[k & 511u] * (1.0 - fr) + sp.ring[(k + 1u) & 511u] * fr; };
           sp.lpL += (tap(sp.dL) - sp.lpL) * sp.aL; sp.lpR += (tap(sp.dR) - sp.lpR) * sp.aR; sp.rrL += (sp.lpL - sp.rrL) * sp.aRear; sp.rrR += (sp.lpR - sp.rrR) * sp.aRear; ++sp.w;
-          if (audible) { outL[done + i] += static_cast<float>(sp.rrL * sp.gL); outR[done + i] += static_cast<float>(sp.rrR * sp.gR); }
+          if (audible && !st.offMain) { outL[done + i] += static_cast<float>(sp.rrL * sp.gL); outR[done + i] += static_cast<float>(sp.rrR * sp.gR); }
         }
-      } else if (audible) simd::kernels().panAdd(tmp, n, gl, gr, outL + done, outR + done);
+      } else if (audible && !st.offMain) simd::kernels().panAdd(tmp, n, gl, gr, outL + done, outR + done);
       if (anySend_) for (int k = 0; k < kMaxBuses; ++k) {
         const Send& sd = sends_[s][k]; if (sd.lin <= 0) continue;
         if (sd.pre) { for (std::size_t i = 0; i < n; ++i) { const double v = static_cast<double>(in[s][done + i]) * sd.lin; busL[k][i] += static_cast<float>(v * gl); busR[k][i] += static_cast<float>(v * gr); } }
