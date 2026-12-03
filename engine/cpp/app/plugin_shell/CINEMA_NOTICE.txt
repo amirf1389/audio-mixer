@@ -1,0 +1,12 @@
+AmF CINEMA PAN (VST3), by AMFB Audio.
+
+A 3D pan for one stereo channel: AZIMUTH (all the way round), ELEVATION (over and under the listener), DISTANCE, SPREAD, WIDTH,
+ROOM reverb with DECAY, COMP, LIMIT (-1 dBFS) and MASTER. RENDER: BINAURAL (headphones) or STEREO (two speakers).
+
+It is the single-channel form of the CINEMA 128 stage of the AmF X1 console (128 inputs: a 7.1.2 bed and 118 objects, speaker rooms
+up to 9.1.6). The plug-in itself is stereo in, stereo out.
+
+This is AMFB Audio's own renderer. It is not a Dolby Atmos renderer, it is not licensed or certified by Dolby Laboratories, and it
+does not read or write Dolby Atmos files. Dolby and Dolby Atmos are trademarks of Dolby Laboratories.
+
+VST is a trademark of Steinberg Media Technologies GmbH. The VST3 SDK licence is in VST3_SDK_LICENSE.txt beside this file.

@@ -74,6 +74,13 @@ void Update::setLicenseServer(const QString& link) {
   if (!t.isEmpty() && !(u.scheme() == "https" || local)) { redeem_ = QStringLiteral("The licence server must be an https address."); emit changed(); return; }
   s_.setValue("licence/server", t); s_.sync(); if (redeem_ != "asking") redeem_.clear(); emit changed();
 }
+// A request to the licence server. It says who is asking (Qt's own default is "Mozilla/5.0", which a tunnel such as ngrok's free plan
+// takes for a browser and answers with its warning page instead of the server's JSON) and carries ngrok's own skip header.
+static QNetworkRequest licenceRequest(const QString& url, bool json) {
+  QNetworkRequest req{QUrl(url)}; req.setTransferTimeout(15000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setRawHeader("ngrok-skip-browser-warning", "1");
+  if (json) req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+  return req;
+}
 QString Update::manageLicenceUrl(const QString& machine, const QString& edition) const {
   QString base = licenseServer().trimmed(); while (base.endsWith('/')) base.chop(1);
   const QUrl b(base); const bool local = b.scheme() == "http" && (b.host() == "127.0.0.1" || b.host() == "localhost");
@@ -90,7 +97,7 @@ void Update::redeemProductKey(const QString& code) {
   if (redeem_ == "asking") return;
   QString c; for (const QChar ch : code.toUpper()) if (ch.isLetterOrNumber()) c += ch;
   if (c.size() != 25) { redeem_ = QStringLiteral("A product key has 25 characters."); emit changed(); return; }
-  QNetworkRequest req{QUrl(server + "/redeem")}; req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json"); req.setTransferTimeout(15000);
+  QNetworkRequest req = licenceRequest(server + "/redeem", true);
   redeem_ = "asking"; emit changed();
   QNetworkReply* r = net_.post(req, QJsonDocument(QJsonObject{{"code", c}}).toJson(QJsonDocument::Compact));
   connect(r, &QNetworkReply::finished, this, [this, r] {
@@ -106,7 +113,7 @@ void Update::activateOnline(const QString& text, const QString& machine) {
   const QString t = text.trimmed(); QJsonObject body{{"machine", machine}};
   if (t.startsWith("AMIX1.")) body["key"] = t; else if (t.startsWith("AMFXE1.")) body["token"] = t;
   else { QString c; for (const QChar ch : t.toUpper()) if (ch.isLetterOrNumber()) c += ch; if (c.size() != 25) { redeem_ = QStringLiteral("Type a product key (25 characters), a licence key or an edition token."); emit changed(); return; } body["code"] = c; }
-  QNetworkRequest req{QUrl(server + "/activate-online")}; req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json"); req.setTransferTimeout(15000);
+  QNetworkRequest req = licenceRequest(server + "/activate-online", true);
   redeem_ = "asking"; emit changed();
   QNetworkReply* r = net_.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
   connect(r, &QNetworkReply::finished, this, [this, r] {
@@ -119,7 +126,7 @@ void Update::startTrial(const QString& machine) {
   const QString server = licenseServer();
   if (server.isEmpty()) { redeem_ = QStringLiteral("Type the address of the licence server first."); emit changed(); return; }
   if (redeem_ == "asking") return;
-  QNetworkRequest req{QUrl(server + "/trial")}; req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json"); req.setTransferTimeout(15000);
+  QNetworkRequest req = licenceRequest(server + "/trial", true);
   redeem_ = "asking"; emit changed();
   QNetworkReply* r = net_.post(req, QJsonDocument(QJsonObject{{"machine", machine}}).toJson(QJsonDocument::Compact));
   connect(r, &QNetworkReply::finished, this, [this, r] {
@@ -130,7 +137,7 @@ void Update::startTrial(const QString& machine) {
 }
 void Update::fetchRevocations() {
   const QString server = licenseServer(); if (server.isEmpty()) return;
-  QNetworkRequest req{QUrl(server + "/revocations")}; req.setTransferTimeout(15000);
+  QNetworkRequest req = licenceRequest(server + "/revocations", false);
   QNetworkReply* r = net_.get(req);
   connect(r, &QNetworkReply::finished, this, [this, r] { r->deleteLater(); const QString l = QJsonDocument::fromJson(r->readAll().left(1 << 20)).object().value("list").toString(); if (l.startsWith("AMXR1.")) emit revocations(l); });   // checked by the console before it is kept
 }

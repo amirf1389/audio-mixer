@@ -50,9 +50,32 @@ class HomeActivity : FitActivity() {
         // STANDALONE MODE: opened from the launcher with "Open the phone mixer at start" on, the phone's own mixer comes up (HOME stays behind it)
         if (savedInstanceState == null && intent?.action == android.content.Intent.ACTION_MAIN && Prefs.startInPhoneMixer(this)) startActivity(android.content.Intent(this, LocalMixerActivity::class.java))
         if (savedInstanceState == null) AppUpdater.checkOnStart(this)   // AUTO UPDATES (at most once per 12 h)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 40, 32, 32) }
-        box.addView(TextView(this).apply { text = "AMF X1"; setTextColor(getColor(R.color.accent)); textSize = 28f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.18f })
-        box.addView(TextView(this).apply { text = getString(R.string.home_by) + "   ·   " + (runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""); setTextColor(getColor(R.color.dim)); textSize = 12f; letterSpacing = 0.2f; setPadding(0, 0, 0, 24) })
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 40, 32, 32) }
+        page.addView(TextView(this).apply { text = "AMF X1"; setTextColor(getColor(R.color.accent)); textSize = 28f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.18f })
+        page.addView(TextView(this).apply { text = getString(R.string.home_by) + "   ·   " + (runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""); setTextColor(getColor(R.color.dim)); textSize = 12f; letterSpacing = 0.2f; setPadding(0, 0, 0, 24) })
+        // SIMPLE HOME: three big buttons (the phone's mixer, the console's remote, settings). Everything else HOME had (the console card,
+        // this phone's card, quick actions, what's new, recent pages and the tiles) is one tap away behind MORE, and stays open once opened.
+        val simple = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "homeSimple" }
+        fun big(tagName: String, glyph: String, title: Int, sub: Int, color: Int, go: () -> Unit) = simple.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = tagName; contentDescription = tagName; isClickable = true; isFocusable = true; setOnClickListener { go() }; setPadding(36, 0, 36, 0)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 36f; setColor(Color.parseColor("#1E2126")); setStroke(3, color) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 230).apply { setMargins(0, 0, 0, 22) }
+            addView(TextView(this@HomeActivity).apply { text = glyph; textSize = 34f; setTextColor(color); gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(120, LinearLayout.LayoutParams.WRAP_CONTENT) })
+            addView(LinearLayout(this@HomeActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(this@HomeActivity).apply { text = getString(title); textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f; maxLines = 1 })
+                addView(TextView(this@HomeActivity).apply { text = getString(sub); textSize = 12f; setTextColor(getColor(R.color.dim)); maxLines = 2 }) })
+            addView(TextView(this@HomeActivity).apply { text = "›"; textSize = 30f; setTextColor(color) }) })
+        big("homePhone", "🎚", R.string.home_simple_phone, R.string.home_simple_phone_sub, getColor(R.color.cyan)) { Nav.go(this, LocalMixerActivity::class.java) }
+        big("homeConsole", "☰", R.string.home_simple_console, R.string.home_simple_console_sub, getColor(R.color.accent)) { Nav.go(this, RemoteActivity::class.java) }
+        big("homeSettings", "⚙", R.string.home_simple_settings, R.string.home_simple_settings_sub, Color.parseColor("#C2C7CF")) { Nav.go(this, SettingsActivity::class.java) }
+        page.addView(simple)
+        val prefsHome = getSharedPreferences("home", MODE_PRIVATE)
+        val moreBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "homeMore"; visibility = if (prefsHome.getBoolean("more", false)) View.VISIBLE else View.GONE }
+        val moreKey = PadButton(this, "", getColor(R.color.dim), 13f).apply { tag = "homeMoreKey"; contentDescription = "homeMoreKey"; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 110).apply { setMargins(0, 0, 0, 22) } }
+        fun moreLabel() { val open = moreBox.visibility == View.VISIBLE; moreKey.text = getString(if (open) R.string.home_less else R.string.home_more) + (if (open) "  ▴" else "  ▾"); moreKey.on = open }
+        moreKey.setOnClickListener { moreBox.visibility = if (moreBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE; prefsHome.edit().putBoolean("more", moreBox.visibility == View.VISIBLE).apply(); moreLabel() }
+        moreLabel(); page.addView(moreKey); page.addView(moreBox)
+        val box = moreBox   // the MORE part: the lines below fill it as they used to fill the page
         card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = getDrawable(R.drawable.card_bg); setPadding(32, 28, 32, 28) }
         box.addView(card)
         // THIS PHONE: the phone's own mixer, with its quick chains and what else runs on the phone itself
@@ -68,7 +91,7 @@ class HomeActivity : FitActivity() {
         box.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(recentRow) })
         grid = GridLayout(this).apply { columnCount = 2; setPadding(0, 16, 0, 0) }
         box.addView(grid)
-        setContentView(Nav.wrap(this, ScrollView(this).apply { addView(box) }, Nav.Tab.HOME))
+        setContentView(Nav.wrap(this, ScrollView(this).apply { addView(page) }, Nav.Tab.HOME))
         // THE BOOT ANIMATION: once per app start (not when coming back to HOME), unless switched off in SETTINGS
         if (savedInstanceState == null && !bootShown && Prefs.bootAnim(this)) { bootShown = true; showBoot() }
     }

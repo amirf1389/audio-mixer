@@ -68,6 +68,16 @@ Popup {
                     onActivated: function (i) { pop.inId = l[i].id; pop.inCh = Math.max(1, Math.min(Math.max(pop.inCh, 2), l[i].inChannels)) } }
                 Row { spacing: 1; readonly property real db: !pop.visible ? -120 : (engine.meterTick, engine.meterAt(0).vuDb !== undefined ? engine.meterAt(0).vuDb : -120)
                     Repeater { model: 7; delegate: Rectangle { width: 8; height: 24; color: parent.db > -48 + index * 7 ? (index >= 6 ? Theme.danger : Theme.emerald) : Theme.ov(0.12) } } } }
+            // INPUT PORT of the selected channel: AUTO (the channel follows the port that carries a signal) or one fixed port of the running device.
+            // On an audio interface the ports are named XLR 1, XLR 2 ...; "signal" marks the ports that carry one now.
+            Line { label: (pop.visible, engine.inputIsInterface()) ? i18n.t("XLR port:", i18n.lang) : i18n.t("Input port:", i18n.lang)
+                Combo { id: asPortC; objectName: "asPort"; Layout.fillWidth: true; enabled: !pop.muteIn && engine.deviceInputs > 0; opacity: enabled ? 1 : 0.4
+                    property var ports: []; Timer { interval: 400; repeat: true; running: pop.visible && !asPortC.popup.visible; triggeredOnStart: true; onTriggered: asPortC.ports = engine.inputPorts() }
+                    readonly property int strip: engine.selectedStrip
+                    model: { const l = [i18n.t("AUTO (the port with a signal)", i18n.lang)]; for (const p of ports) l.push(p.label + (p.live ? "  ·  " + i18n.t("signal", i18n.lang) : "")); return l }
+                    currentIndex: { engine.inputRoutes; if (engine.xlrAuto(strip)) return 0; const r = engine.inputRoutes[strip]; return r >= 0 && r < ports.length ? r + 1 : -1 }
+                    onActivated: function (i) { if (i === 0) engine.setXlrAuto(strip, true); else { engine.setXlrAuto(strip, false); engine.setInputRoute(strip, i - 1) } } }
+                Text { text: i18n.t("CH ", i18n.lang) + (engine.selectedStrip + 1); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 9 } }
             Line { label: i18n.t("Active output channels:", i18n.lang)
                 Box { Repeater { model: { const d = pop.dev(pop.outId); return d ? Math.min(16, Math.ceil(d.outChannels / 2)) : 0 }
                         delegate: Check { on: index * 2 < pop.outCh; label: i18n.t("Output channel ", i18n.lang) + (index * 2 + 1) + " + " + (index * 2 + 2); onToggled: pop.outCh = on && index > 0 ? index * 2 : (index + 1) * 2 } }

@@ -75,7 +75,9 @@ object Nav {
         }
         if (a !is LocalMixerActivity && Features.isOn(Prefs.remote(a), "streaming")) root.addView(NowPlaying.bar(a))   // NOW PLAYING (only while a phone app plays)
         if (a !is LocalMixerActivity) root.addView(QuickMaster.bar(a)); root.addView(bar);   // QUICK MASTER: every screen but the phone mixer (its master strip is there)
-        fitSystemBars(root); fitBar(a, bar); return root
+        fitSystemBars(root); fitBar(a, bar)
+        if (a is LocalMixerActivity && standalone(a)) bar.visibility = View.GONE   // EMBEDDED: the Mixer app's fader screen has no menu bar (its MORE rows hold the other screens)
+        return root
     }
     /** ON ITS SIDE the screen is short: the bar becomes a thin row of icons (no labels); upright it is the usual bar. */
     private fun fitBar(a: Activity, bar: LinearLayout) {

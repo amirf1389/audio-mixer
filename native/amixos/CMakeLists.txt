@@ -35,7 +35,7 @@ qt_add_executable(amixos
     src/Links.cpp src/Links.h src/Streaming.cpp src/Streaming.h src/Apps.cpp src/Apps.h src/SysNotify.cpp src/SysNotify.h src/AppWindows.cpp src/AppWindows.h
     src/Update.cpp src/Update.h
     src/Volume.cpp src/Volume.h src/CaptureGuard.cpp src/CaptureGuard.h
-    src/Scope.cpp src/Scope.h src/ProTools.cpp src/ProTools.h src/Measure.cpp src/Measure.h src/Remote.cpp src/Remote.h src/Extension.cpp src/Extension.h src/Net.cpp src/Net.h src/Frame.cpp src/Frame.h
+    src/Scope.cpp src/Scope.h src/ProTools.cpp src/ProTools.h src/Measure.cpp src/Measure.h src/Remote.cpp src/Remote.h src/Extension.cpp src/Extension.h src/Net.cpp src/Net.h src/Srt.cpp src/Srt.h src/Cinema.cpp src/Cinema.h src/Frame.cpp src/Frame.h
     src/Generator.cpp src/Generator.h
     src/Waterfall.cpp src/Waterfall.h
     src/I18n.cpp src/I18n.h
@@ -77,7 +77,7 @@ qt_add_qml_module(amixos
         qml/Combo.qml
         qml/ScrollRow.qml
         qml/Knob.qml
-        qml/PluginEditor.qml qml/PluginDock.qml qml/StripTone.qml
+        qml/PluginEditor.qml qml/PluginDock.qml qml/PluginChooser.qml qml/StripTone.qml
         qml/Field.qml
         qml/BootSplash.qml
         qml/AcousticsPage.qml
@@ -115,6 +115,8 @@ qt_add_qml_module(amixos
         qml/Icon.qml
         qml/StorePage.qml
         qml/DantePanel.qml
+        qml/SrtPanel.qml
+        qml/CinemaPage.qml
         qml/AssistantPage.qml
         qml/SetupPage.qml
         qml/HomePage.qml
@@ -209,9 +211,11 @@ endif()
 add_dependencies(amixos amfb_plugin_shell amfb_plugin_builder)   # the separate PLUG-IN BUILDER and the shell it exports: built next to the console
 
 if(WIN32)
-    if(MINGW)
+    if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
       target_link_options(amixos PRIVATE -static-libgcc -static-libstdc++)
       target_link_libraries(amixos PRIVATE -Wl,-Bstatic,-lstdc++,-lwinpthread)
+    elseif(MINGW)   # llvm-mingw (clang): its C++ library is libc++; link it and libunwind into the program, so no extra DLLs are needed
+      target_link_options(amixos PRIVATE -static-libstdc++ -Wl,-Bstatic,-lc++,-lunwind,-Bdynamic)
     endif()
     set_target_properties(amixos PROPERTIES WIN32_EXECUTABLE TRUE)
     target_sources(amixos PRIVATE win/amixos.rc)   # version information + manifest (company, product, asInvoker, DPI aware)

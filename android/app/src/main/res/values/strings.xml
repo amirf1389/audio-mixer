@@ -526,6 +526,17 @@
     <string name="lm_deck_loop">LOOP</string>
     <string name="lm_deck_video">VIDEO</string>
     <string name="lm_sec_faders">FADERS</string>
+    <string name="lm_sec_more">MORE</string>
+    <string name="lm_player">PLAYER</string>
+    <string name="lm_player_pick">Tap LOAD to choose a song</string>
+    <string name="home_simple_phone">PHONE MIXER</string>
+    <string name="home_simple_phone_sub">Faders and the player on this phone</string>
+    <string name="home_simple_console">CONSOLE REMOTE</string>
+    <string name="home_simple_console_sub">Control AmF X1 on the computer</string>
+    <string name="home_simple_settings">SETTINGS</string>
+    <string name="home_simple_settings_sub">Connection, look and sound</string>
+    <string name="home_more">MORE</string>
+    <string name="home_less">LESS</string>
     <string name="lm_multi_on">MULTITRACK ON: REC writes every channel to its own file</string>
     <string name="lm_multi_off">MULTITRACK OFF: REC writes the master only</string>
     <string name="lm_multi_saved">%1$d channel files</string>

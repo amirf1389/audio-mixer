@@ -155,3 +155,4 @@ security-report.json
 # Large or old packages stay out of git (GitHub 100 MB limit); installers and APKs under 50 MB are committed
 releases/windows/*.msi
 releases/windows/*.msix
+.srt/

@@ -24,6 +24,7 @@
 #include <mutex>
 #include <thread>
 #include "audiomixer/onevoice.hpp"
+#include "audiomixer/port_auto.hpp"
 #include "audiomixer/watchdog.hpp"
 #include "audiomixer/device_watch.hpp"
 #include "audiomixer/dynamics.hpp"
@@ -120,6 +121,7 @@ class Engine : public QObject {
   // silent meter and the strip as it is, never an empty map (a page that reads .peakDb of nothing fills the log with warnings)
   static QVariantMap silentMeter() { static const QVariantMap m{{"peakDb", -120.0}, {"rmsDb", -120.0}, {"holdDb", -120.0}, {"clip", false}, {"compGrDb", 0.0}, {"gateDb", 0.0}, {"inDb", -120.0}, {"vuDb", -120.0}, {"polCorr", 0.0}, {"polInv", false}, {"amGainDb", 0.0}, {"overComp", false}, {"rideDb", 0.0}, {"rideGateDb", 0.0}, {"rideLufs", -120.0}, {"rideSusp", false}}; return m; }
   Q_INVOKABLE int clippedStrips() const { int n = 0; for (const QVariant& v : meters_) if (v.toMap().value("clip").toBool()) ++n; return n; }
+  Q_INVOKABLE int clippedBuses() const { int n = 0; for (const QVariant& v : busMeters_) if (v.toMap().value("clip").toBool()) ++n; return n; }
   int meterTick() const { return meterTick_; }
   // FAST READS for the interface: engine.stripState[i] builds and converts all 32 strips (about 40 values each) on every read, and every
   // engine.telemetry.x converts the whole telemetry map; a mixer with 32 strips did that thousands of times per fader move. These read one item
@@ -605,6 +607,15 @@ class Engine : public QObject {
   Q_INVOKABLE bool confirmUnsignedAsio(const QString& name);   // UNSIGNED ASIO driver: load it from now on (remembered with its CLSID + DLL path)
   Q_INVOKABLE void setDeviceEnabled(const QString& backend, const QString& id, bool on);   // OFF: never auto-picked, not opened
   Q_INVOKABLE void setInputRoute(int strip, int input);
+  // INPUT PORTS of the running device (an audio interface's XLR / line inputs, a sound card's inputs). Nothing tells an application whether a
+  // cable is in a socket: what can be read is which ports carry a signal. inputPorts(): [{port, label "XLR 1" | "IN 1", db, live, strip (the
+  // first channel on it, -1 none)}]. XLR AUTO per channel: the channel follows the port that carries the signal (audiomixer/port_auto.hpp).
+  Q_INVOKABLE bool inputIsInterface() const;   // the open input device is an audio interface (its inputs are named XLR), not a built-in microphone / webcam / headset
+  Q_INVOKABLE QString portName(int port) const { return (inputIsInterface() ? QStringLiteral("XLR ") : QStringLiteral("IN ")) + QString::number(port + 1); }
+  Q_INVOKABLE QVariantList inputPorts() const;
+  Q_INVOKABLE bool xlrAuto(int strip) const { return strip >= 0 && strip < kStrips && xlrAuto_[static_cast<std::size_t>(strip)]; }
+  Q_INVOKABLE void setXlrAuto(int strip, bool on);
+  Q_INVOKABLE int xlrAutoStep(int strip, double nowMs, const QVariantList& peakDb);   // one decision with the given levels (the tests; tick() calls it with the device's own)
   Q_INVOKABLE void setOutputRoute(int out, int source);
   Q_INVOKABLE QVariantList absentDevices() const { return absent_; }   // [{name, flow, state, kind}]: unplugged headphones, disabled microphones ...
   // AMPLIFIER / SYSTEM PROCESSOR (the AMP page): one stage per device output, after the routing. Map keys: on, gainDb, mute, invert, delayMs,
@@ -842,6 +853,7 @@ class Engine : public QObject {
   void stripsChanged();
   void masterChainChanged();
   void metersChanged();
+  void clipsCleared();   // CLEAR CLIPS was pressed (here, in a menu, on a remote): every clip lamp on screen goes out
   void busesChanged();
   void groupsChanged();
   void duckChanged();
@@ -929,6 +941,7 @@ class Engine : public QObject {
   std::unique_ptr<am::Runtime> rt_;
   QString status_ = QStringLiteral("Not connected: choose a sound card on CONNECTIONS");
   QVariantList devices_, meters_, busMeters_;
+  std::bitset<am::kMaxStrips> xlrAuto_; std::map<int, am::PortAuto> portAuto_; QElapsedTimer portClock_;   // XLR AUTO: which channels follow the live port, and each one's watcher
   BusUi buses_[kBuses]; DcaUi dcas_[kGroups]; MuteGroupUi muteGroups_[kGroups];
   QVariantMap telemetry_;
   std::vector<StripUi> strips_;

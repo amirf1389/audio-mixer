@@ -90,6 +90,35 @@ class LocalMixerActivity : FitActivity() {
     private var pickFor = 0
     private val pickFile = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) loadDeck(pickFor, u, true) }
     private val deckViews = HashMap<Int, DeckViews>()
+    private class BarViews(val title: TextView, val time: TextView, val seek: android.widget.ProgressBar, val play: PadButton)
+    private var bar: BarViews? = null
+    private var barDeck: Int get() = prefs().getInt("barDeck", 0).coerceIn(0, DECKS - 1); set(v) { prefs().edit().putInt("barDeck", v).apply() }
+    private fun playerBar(land: Boolean): View {
+        val h = if (land) 96 else 84
+        val pick = { pickFor = barDeck; runCatching { pickFile.launch(arrayOf("audio/*", "video/*")) }; Unit }
+        val title = TextView(this).apply { setTextColor(Color.WHITE); textSize = 12f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; typeface = Typeface.DEFAULT_BOLD }
+        val time = TextView(this).apply { setTextColor(cyan); textSize = 9f; typeface = Typeface.MONOSPACE; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val seek = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 6) }
+        val play = PadButton(this, "▶", ConsoleUi.GREEN, 16f).apply { contentDescription = "barPlay"; layoutParams = LinearLayout.LayoutParams(h, h).apply { setMargins(0, 0, 10, 0) }
+            setOnClickListener { val k = decks.getOrNull(barDeck) ?: return@setOnClickListener
+                if (!k.loaded) { pick(); return@setOnClickListener }
+                if (k.playing) k.pause() else { if (loop == null) startAudio(); k.play() } } }
+        val load = PadButton(this, getString(R.string.lm_deck_load), cyan, 11f).apply { contentDescription = "barLoad"; layoutParams = LinearLayout.LayoutParams(if (land) 150 else 118, h).apply { setMargins(8, 0, 8, 0) }; setOnClickListener { pick() } }
+        bar = BarViews(title, time, seek, play)
+        return LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = "playerBar"
+            layoutParams = LinearLayout.LayoutParams(0, h, if (land) 2f else 1f)
+            addView(play)
+            addView(LinearLayout(this@LocalMixerActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = "barDeckName"; isClickable = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener { barDeck = (barDeck + 1) % DECKS; showDecks() }
+                addView(time); addView(title); addView(seek) })
+            addView(load) }
+    }
+    /** the PLAYER BAR above the faders shows its deck: the name, the song (or what to do), play / pause */
+    private fun showBar() { val v = bar ?: return; val d = barDeck; val k = decks.getOrNull(d)
+        v.title.text = when { k == null -> getString(R.string.lm_no_engine); k.error.isNotEmpty() -> getString(R.string.lm_deck_error, k.error); k.loaded -> k.title; else -> getString(R.string.lm_player_pick) }
+        v.play.text = if (k?.playing == true) "❚❚" else "▶"; v.play.on = k?.playing == true
+        if (k == null || !k.loaded) { v.time.text = getString(R.string.lm_player) + " " + deckName(d) + "  ▾"; v.seek.progress = 0 } }
     private class DeckViews(val title: TextView, val time: TextView, val seek: SeekBar, val play: PadButton, val loop: PadButton, val video: PadButton)
     // THE PICTURE of a video on a deck: one pane above the desk, for the deck whose VIDEO button is on (-1: hidden)
     private var videoDeck = -1; private var videoPane: android.widget.FrameLayout? = null; private var deckVideo: DeckVideo? = null
@@ -126,6 +155,19 @@ class LocalMixerActivity : FitActivity() {
         val now = across(l); val next = (now + d).coerceIn(MixerFit.MIN_ACROSS, maxAcross()); if (next == now) return
         prefs().edit().putInt("stripZoom", next - (if (l) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, true, baseAcross(true)) else portraitBase())).apply(); render() }
     /** the master's width: as before on a big screen, never more than about a fifth of a small one */
+    // PAGES (embedded): the page of channels on screen, and the keys that turn it
+    private var pager: MixerFit.PagedScroll? = null
+    private var pageKey: PadButton? = null
+    private fun pageCount(): Int { val p = pager ?: return 1; val w = p.pageW(); val row = p.getChildAt(0)?.width ?: 0; return if (w <= 0 || row <= p.width) 1 else 1 + (row - p.width + w - 1) / w }
+    private fun pageNow(): Int { val p = pager ?: return 0; val w = p.pageW(); return if (w <= 0) 0 else ((p.scrollX + w - 1) / w).coerceIn(0, pageCount() - 1) }
+    private fun showPage() { pageKey?.text = "${pageNow() + 1}/${pageCount()} ›" }
+    private fun turnPage(d: Int) { val p = pager ?: return; val w = p.pageW(); if (w <= 0) return
+        val max = maxOf(0, (p.getChildAt(0)?.width ?: 0) - p.width); p.smoothScrollTo(((pageNow() + d).coerceIn(0, pageCount() - 1) * w).coerceIn(0, max), 0) }
+    /** EMBEDDED: the AmF X1 Mixer app fills the whole screen (no status bar, no system keys; a swipe from the edge shows them for a moment) */
+    private fun fullScreen() { if (!Nav.standalone(this)) return
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.let { it.hide(android.view.WindowInsets.Type.systemBars()); it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE } }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) fullScreen() }
     private fun masterW(land: Boolean) = minOf(if (land) 340 else 252, (resources.displayMetrics.widthPixels * 0.22).toInt())
     private fun stripWidth(screenPx: Int, n: Int) = if (compact) RemoteActivity.compactStripWidthFor(screenPx, n, resources.displayMetrics.density)
         else maxOf((60 * resources.displayMetrics.density).toInt(), (screenPx - 40 - (masterW(land) + 8)) / maxOf(1, n) - 8)   // every channel finger-wide, as many as asked across
@@ -168,14 +210,29 @@ class LocalMixerActivity : FitActivity() {
         land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val secKeys = LinkedHashMap<String, PadButton>()
         val secBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "sectionBar" }
+        val moreRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "sectionMore"; visibility = View.GONE; setPadding(0, 0, 0, 10) }
+        val embedded = Nav.standalone(this); pageKey = null; pager = null
+        val appRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "appMore"; visibility = View.GONE; setPadding(0, 0, 0, 10) }
         for ((id, label) in listOf("faders" to R.string.lm_sec_faders, "studio" to R.string.lm_sec_studio, "media" to R.string.lm_sec_media, "tools" to R.string.lm_sec_tools, "setup" to R.string.lm_sec_setup))
-            secKeys[id] = PadButton(this, getString(label), cyan, 12f).apply { contentDescription = "sec_$id"; layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) } }.also { secBar.addView(it) }
+            secKeys[id] = PadButton(this, getString(label), cyan, 12f).apply { contentDescription = "sec_$id"; layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) } }.also { if (id == "faders" && land) secBar.addView(it) else moreRow.addView(it) }
+        // SIMPLE: the bar shows FADERS and MORE. MORE opens the row with the other sections (STUDIO, MEDIA, TOOLS, SETUP); it stays open while one of them is shown.
+        val moreKey = PadButton(this, getString(R.string.lm_sec_more) + "  ▾", cyan, 12f).apply { contentDescription = "sec_more"; layoutParams = LinearLayout.LayoutParams(if (land) 220 else 170, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) } }.also { secBar.addView(it) }
         for ((tag, glyph, d) in listOf(Triple("zoomOut", "−", 1), Triple("zoomIn", "+", -1)))   // − : more channels (smaller), + : fewer (bigger)
-            secBar.addView(PadButton(this, glyph, cyan, 16f).apply { contentDescription = tag; layoutParams = LinearLayout.LayoutParams(if (land) 96 else 84, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { stripZoom(d) } })
+            (if (embedded) appRow else secBar).addView(PadButton(this, glyph, cyan, 16f).apply { contentDescription = tag; layoutParams = LinearLayout.LayoutParams(if (land) 96 else 84, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { stripZoom(d) } })
+        // EMBEDDED (the AmF X1 Mixer app): one fixed screen like the display of a hardware mixer. The channels stand in PAGES that fill the
+        // width exactly (the ‹ and › keys or a swipe turn the page; the master stays), there is no menu bar under the faders and the
+        // system bars are hidden: the other screens of the app (PLAY, TOOLS, DEVICES, SETTINGS) are keys in the MORE rows.
+        if (embedded) {
+            for (t in Nav.tabs(true).filter { it != Nav.Tab.MIXER && Features.tabOn(Prefs.remote(this), it) })
+                appRow.addView(PadButton(this, t.glyph + " " + getString(t.label), cyan, 11f).apply { contentDescription = "app_" + t.name.lowercase(); layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { Nav.go(this@LocalMixerActivity, t.target) } })
+            secBar.addView(PadButton(this, "‹", cyan, 18f).apply { contentDescription = "pagePrev"; layoutParams = LinearLayout.LayoutParams(if (land) 96 else 72, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { turnPage(-1) } })
+            pageKey = PadButton(this, "1/1 ›", cyan, 12f).apply { contentDescription = "pageNext"; layoutParams = LinearLayout.LayoutParams(if (land) 150 else 120, if (land) 96 else 84); setOnClickListener { turnPage(1) } }.also { secBar.addView(it) }
+        }
         val setupBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val mediaBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         status = TextView(this).apply { setTextColor(dim); textSize = 11f; typeface = Typeface.MONOSPACE; setPadding(0, 2, 0, 10) }
         if (land) { setupBox.addView(modeBar); body.setPadding(16, 8, 16, 6); head.removeViewAt(0); head.addView(secBar.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }, 0); head.addView(recBtn); head.addView(startBtn); head.setPadding(0, 0, 0, 8); body.addView(head); setupBox.addView(status) }
         else { body.addView(modeBar); body.setPadding(20, 20, 20, 16); head.addView(recBtn); head.addView(startBtn); body.addView(head); body.addView(status); body.addView(secBar.apply { setPadding(0, 0, 0, 10) }) }
+        body.addView(moreRow); body.addView(appRow)
         showStatus()
         // ---- INPUT / OUTPUT: two keys that open the device lists, and MONO / STEREO
         // each row: a LAMP (stopped / not open / no signal / live / clipping), the device, what it is doing and a level bar under it
@@ -239,7 +296,8 @@ class LocalMixerActivity : FitActivity() {
         if (Nav.standalone(this) && Nav.Tab.PLAY in Nav.tabs(true)) chans.addView(fixed(playersStripView()))   // beside the inputs: on screen without a swipe
         for (d in 0 until DECKS) chans.addView(fixed(deckStripView(d)))
         for (g in 0 until Dca.COUNT) { val n = Dca.members(prefs(), g, dcaChannels()).size; if (n > 0) chans.addView(fixed(dcaStripView(g, n))) }   // GROUP FADERS: one per group in use
-        desk.addView(MixerFit.PagedScroll(this, if (land) 1 else across(false)).apply { isFillViewport = true; tag = "pagedScroll"; addView(chans, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) })
+        desk.addView(MixerFit.PagedScroll(this, if (land && !embedded) 1 else across(land)).apply { isFillViewport = true; tag = "pagedScroll"; pager = this
+            setOnScrollChangeListener { _, _, _, _, _ -> showPage() }; addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> showPage() }; addView(chans, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) })
         desk.addView(stripView(-1).apply { layoutParams = LinearLayout.LayoutParams(masterW(land), LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(4, 0, 4, 0) } }); body.addView(desk); showDecks()
         desk.tag = "secFaders"
         // FADERS FIT THE SCREEN: once the desk has its real height the strip keys are sized for it (MixerFit), on any phone and either way up
@@ -256,13 +314,21 @@ class LocalMixerActivity : FitActivity() {
             fadersView.addView(desk); body.addView(fadersView, idx); faderSection = fadersView
             showMini()
         } else faderSection = desk
+        // THE PLAYER BAR: the song player in the row right above the faders (play / pause, the title, where it is in the song, LOAD), so a song is
+        // started and mixed on one screen and the faders keep their height. It drives one of the decks (A at first; tap the title for B, C, D);
+        // the deck cards with seek, STOP, LOOP and VIDEO stay in MEDIA. Upright, FADERS is the first key of the MORE row.
+        secBar.addView(playerBar(land), if (land) 1 else 0)
+        showBar(); showDeckTimes()
         fun scroller(t: String, v: View) = android.widget.ScrollView(this).apply { tag = t; isFillViewport = true; addView(v); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }
         val toolsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; toolsSection(toolsBox)
         val studioView = StudioView(this, studioHost).also { studio = it }.build(land).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }; body.addView(studioView)
         val mediaView = scroller("secMedia", mediaBox); val setupView = scroller("secSetup", setupBox); val toolsView = scroller("secTools", toolsBox); body.addView(mediaView); body.addView(toolsView); body.addView(setupView)
-        fun show(sec: String) { faderSection?.visibility = if (sec == "faders") View.VISIBLE else View.GONE; studioView.visibility = if (sec == "studio") View.VISIBLE else View.GONE; mediaView.visibility = if (sec == "media") View.VISIBLE else View.GONE; toolsView.visibility = if (sec == "tools") View.VISIBLE else View.GONE
+        var moreOpen = prefs().getBoolean("secMore", false)
+        fun showMore(sec: String) { val open = moreOpen || sec != "faders"; moreRow.visibility = if (open) View.VISIBLE else View.GONE; appRow.visibility = if (open && moreOpen && appRow.childCount > 0) View.VISIBLE else View.GONE; moreKey.on = open; moreKey.text = getString(R.string.lm_sec_more) + (if (open) "  ▴" else "  ▾") }
+        fun show(sec: String) { showMore(sec); faderSection?.visibility = if (sec == "faders") View.VISIBLE else View.GONE; studioView.visibility = if (sec == "studio") View.VISIBLE else View.GONE; mediaView.visibility = if (sec == "media") View.VISIBLE else View.GONE; toolsView.visibility = if (sec == "tools") View.VISIBLE else View.GONE
             setupView.visibility = if (sec == "setup") View.VISIBLE else View.GONE; for ((id, k) in secKeys) k.on = id == sec; prefs().edit().putString("section", sec).apply() }
         for ((id, k) in secKeys) k.setOnClickListener { show(id) }
+        moreKey.setOnClickListener { moreOpen = !moreOpen; prefs().edit().putBoolean("secMore", moreOpen).apply(); showMore(prefs().getString("section", "faders") ?: "faders") }
         show(prefs().getString("section", "faders").takeIf { it in secKeys } ?: "faders")
         if (videoDeck >= 0) showVideo(videoDeck)
     }
@@ -662,8 +728,9 @@ class LocalMixerActivity : FitActivity() {
         v.title.text = when { k == null -> getString(R.string.lm_no_engine); k.error.isNotEmpty() -> getString(R.string.lm_deck_error, k.error); k.loaded -> k.title; else -> getString(R.string.lm_deck_empty) }
         v.play.text = if (k?.playing == true) "❚❚" else "▶"; v.play.on = k?.playing == true; v.loop.on = k?.loop == true; v.video.on = videoDeck == d; v.video.visibility = if (k?.hasVideo == true) View.VISIBLE else View.GONE }
         if (videoDeck >= 0 && decks.getOrNull(videoDeck)?.hasVideo != true) showVideo(-1)
-        showDeckTimes() }
+        showBar(); showDeckTimes() }
     private fun showDeckTimes() { if (videoDeck >= 0) decks.getOrNull(videoDeck)?.let { k -> deckVideo?.follow(k.playing, k.positionUs / 1000) }
+        bar?.let { v -> decks.getOrNull(barDeck)?.takeIf { it.loaded }?.let { k -> val pos = k.positionUs; v.time.text = getString(R.string.lm_player) + " " + deckName(barDeck) + " ▾  " + DeckPlayer.clock(pos) + " / " + DeckPlayer.clock(k.durationUs); if (k.durationUs > 0) v.seek.progress = (pos * 1000 / k.durationUs).toInt() } }
         for (d in 0 until DECKS) { val v = deckViews[d] ?: continue; val k = decks.getOrNull(d) ?: continue
         val pos = k.positionUs; v.time.text = DeckPlayer.clock(pos) + " / " + DeckPlayer.clock(k.durationUs)
         if (!v.seek.isPressed && k.durationUs > 0) v.seek.progress = (pos * 1000 / k.durationUs).toInt() } }

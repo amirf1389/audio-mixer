@@ -15,6 +15,7 @@ Item {
     onPeakDbChanged: if (peakDb > 0) latched = true
     onClipChanged: if (clip) latched = true
     MouseArea { anchors.fill: parent; onClicked: meter.latched = false }
+    Connections { target: typeof engine !== "undefined" ? engine : null; ignoreUnknownSignals: true; function onClipsCleared() { meter.latched = false } }   // CLEAR CLIPS: every lamp, not only the one clicked
     implicitHeight: 160
     function norm(db) { return Math.max(0, Math.min(1, (db - floorDb) / -floorDb)); }
     Rectangle { anchors.fill: parent; radius: 3; color: Theme.deep; border.color: Theme.lineSoft }

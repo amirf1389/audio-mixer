@@ -20,11 +20,17 @@ Net::Net(Engine* engine, QObject* parent) : QObject(parent), engine_(engine) {
 
 Net::~Net() {
   patch(false);
-  if (am::Runtime* rt = engine_->runtime()) { rt->setNetTap(nullptr); rt->setNetInput(nullptr); QThread::msleep(40); }
+  hub_.aesTap.store(nullptr); hub_.aesIn.store(nullptr); hub_.srtTap.store(nullptr); hub_.srtIn.store(nullptr); wire(); QThread::msleep(40);
   tx_.stop(); rx_.stop(); disc_.stop(); ptp_.stop(); rtpMidi_.stop(); ports_.close();
 }
 
 QStringList Net::cards() const { QStringList l; for (const std::string& a : localAddresses()) l << QString::fromStdString(a); return l; }
+
+void Net::wire() {
+  am::Runtime* rt = engine_->runtime(); if (!rt) return;
+  const bool tap = hub_.aesTap.load() || hub_.srtTap.load(), in = hub_.aesIn.load() || hub_.srtIn.load();
+  rt->setNetTap(tap ? &hub_ : nullptr); rt->setNetInput(in ? &hub_ : nullptr);
+}
 
 // The engine makes a new am::Runtime at every device open and drops it at stop. The sender's rate must be the runtime's: restart it when it changed.
 void Net::attach() {
@@ -32,9 +38,8 @@ void Net::attach() {
   if (rt == rt_ && rate == rate_) return;
   rt_ = rt; rate_ = rate;
   if (!rt) return;
-  if (txWanted_ && (!tx_.running() || tx_.desc().rate != static_cast<int>(rate + 0.5))) { tx_.stop(); startSend(); }
-  else if (tx_.running()) rt->setNetTap(&tx_);
-  if (rx_.running()) rt->setNetInput(&rx_);
+  if (txWanted_ && (!tx_.running() || tx_.desc().rate != static_cast<int>(rate + 0.5))) { hub_.aesTap.store(nullptr); tx_.stop(); startSend(); }
+  wire();   // the new runtime gets the hub (the AES67 sender / receiver and the SRT extension stay on it)
 }
 
 bool Net::startSend() {
@@ -43,19 +48,19 @@ bool Net::startSend() {
   StreamDesc d; d.name = txName().toStdString(); d.address = txAddress().toStdString(); d.port = txPort(); d.channels = txChannels(); d.bits = txBits(); d.rate = static_cast<int>(rt->sampleRate() + 0.5);
   d.sessionId = static_cast<std::uint32_t>(QDateTime::currentSecsSinceEpoch());
   std::string err; if (!tx_.start(d, card().toStdString(), true, err)) { txWanted_ = false; fail(QString::fromStdString(err)); return false; }
-  rt->setNetTap(&tx_); rt_ = rt; rate_ = rt->sampleRate(); msg_.clear(); emit changed(); return true;
+  hub_.aesTap.store(&tx_); wire(); rt_ = rt; rate_ = rt->sampleRate(); msg_.clear(); emit changed(); return true;
 }
-void Net::stopSend() { txWanted_ = false; if (!tx_.running()) return; if (am::Runtime* rt = engine_->runtime()) { rt->setNetTap(nullptr); QThread::msleep(30); } tx_.stop(); emit changed(); }
+void Net::stopSend() { txWanted_ = false; if (!tx_.running()) return; hub_.aesTap.store(nullptr); wire(); QThread::msleep(30); tx_.stop(); emit changed(); }
 
 bool Net::startReceive() {
   stopReceive();
   if (rtpMidi_.running() && portsClash(rxPort(), midiNetPort())) { fail(QStringLiteral("UDP port %1 is already used by NETWORK MIDI (ports %2 and %3): pick another receive port, or move network MIDI.").arg(rxPort()).arg(midiNetPort()).arg(midiNetPort() + 1)); return false; }
   StreamDesc d; d.address = rxAddress().toStdString(); d.port = rxPort(); d.channels = rxChannels(); d.bits = rxBits(); d.rate = rxRate();
   std::string err; if (!rx_.start(d, card().toStdString(), rxLatency(), err)) { fail(QString::fromStdString(err)); return false; }
-  if (am::Runtime* rt = engine_->runtime()) rt->setNetInput(&rx_);
+  hub_.aesIn.store(&rx_); wire();
   patch(true); msg_.clear(); emit changed(); return true;
 }
-void Net::stopReceive() { if (!rx_.running()) return; patch(false); if (am::Runtime* rt = engine_->runtime()) { rt->setNetInput(nullptr); QThread::msleep(30); } rx_.stop(); emit changed(); }
+void Net::stopReceive() { if (!rx_.running()) return; patch(false); hub_.aesIn.store(nullptr); wire(); QThread::msleep(30); rx_.stop(); emit changed(); }
 
 // network channel k -> strip rxFirstStrip + k; switching the receiver off gives those strips their own device input back
 void Net::patch(bool on) {

@@ -36,6 +36,7 @@ Item {
     function norm(db) { return Math.max(0, Math.min(1, (db - floorDb) / (topDb - floorDb))) }
     function zone(db) { return db > 0 ? Theme.danger : db >= warnDb ? Theme.amber : Theme.emerald }
     function clear() { latched = false; holdDb = -120 }
+    Connections { target: typeof engine !== "undefined" ? engine : null; ignoreUnknownSignals: true; function onClipsCleared() { vu.clear() } }   // CLEAR CLIPS: every lamp, not only the one clicked
     onMaxDbChanged: { if (maxDb > holdDb) { holdDb = maxDb; holdT.restart() } if (maxDb > 0) latched = true }
     onClipChanged: if (clip) latched = true
     Timer { id: holdT; interval: 1500; running: false; onTriggered: vu.holdDb = vu.maxDb }

@@ -117,6 +117,8 @@ Engine::Engine(QObject* parent) : QObject(parent) {
   taps_.b.store(&scope_); sources_.b.store(&gen_);   // removed plug-ins die on the UI thread, after the audio thread has let go
   QTimer::singleShot(0, this, [this] { startupScan(); });   // after the window is up: the first scan never delays the start
   connect(&timer_, &QTimer::timeout, this, &Engine::tick);
+  for (const QString& s : settings_.value("xlr/auto").toStringList()) { bool ok = false; const int i = s.toInt(&ok); if (ok && i >= 0 && i < kStrips) xlrAuto_[static_cast<std::size_t>(i)] = true; }   // XLR AUTO: the channels that follow the live port
+  portClock_.start();
   tick();
   if (settings_.value("spatial/front10", false).toBool()) { spkOn_ = true; spkSaved_ = settings_.value("spatial/front10Saved").toMap(); }   // the speaker array was on when the program closed: the saved console already holds its feeds
 }
@@ -740,7 +742,7 @@ void Engine::setHeadroomDb(int db) {
 }
 void Engine::setMasterLimiter(bool on, double c, double rel) { masterLim_ = on; masterCeil_ = std::clamp(c, -24.0, 0.0); if (rel >= 0) masterRel_ = std::clamp(rel, 10.0, 2000.0); if (rt_) rt_->setLimiter(limiterOnNow(), ceilingNow(), masterRel_); stripsTouched(); emit masterChainChanged(); }
 QVariantMap Engine::masterLimiter() const { QVariantMap m; m["on"] = masterLim_; m["ceiling"] = masterCeil_; m["release"] = masterRel_; return m; }
-void Engine::clearClips() { if (rt_) rt_->clearClips(); }
+void Engine::clearClips() { if (rt_) rt_->clearClips(); emit clipsCleared(); }   // the meters on screen keep their own latch (MeterBar, BigVu): they clear on this signal
 // ---- licence (engine/cpp/app/license): the vendor public key is compiled in; keys and tokens are verified offline
 static QVariantMap licenseMap(const am::lic::Status& st) {
   QVariantMap m; m["state"] = QString::fromStdString(st.state); m["plan"] = QString::fromStdString(st.planId); m["planName"] = QString::fromStdString(st.planName); m["channels"] = st.channels; m["source"] = QString::fromStdString(st.source);
@@ -890,7 +892,7 @@ QVariantMap Engine::ioInfo() const {
 QString Engine::inputLabel(int input) const {
   if (am::Runtime::isAppInput(input)) return QStringLiteral("APP · ") + (appInputName ? appInputName(input) : QString::number(input - am::Runtime::kAppInBase + 1));
   if (input < 0 || !rt_) return QStringLiteral("—"); QString n = inDevName_; n.remove(QRegularExpression("\\s*\\(.*\\)$")); if (n.size() > 14) n = n.left(14);
-  return (n.isEmpty() ? QString() : n + " · ") + "IN " + QString::number(input + 1);
+  return (n.isEmpty() ? QString() : n + " · ") + portName(input);   // "UM2 · XLR 3" on an audio interface, "… · IN 3" otherwise
 }
 void Engine::setInputAllowed(const QString& backend, const QString& id, bool on) {
   QStringList l = allowedInputs(); const QString k = backend + "|" + id; l.removeAll(k); if (on && !backend.isEmpty() && !id.isEmpty()) l << k; settings_.setValue("audio/allowedInputs", l); emit devicesChanged();
@@ -1133,10 +1135,38 @@ QVariantList Engine::outputSources() const {
   QVariantList l; auto add = [&](int idx, const QString& name, const QString& group) { QVariantMap m; m["index"] = idx; m["name"] = name; m["group"] = group; l << m; };
   add(am::Runtime::kSrcOff, "OFF", "off"); add(am::Runtime::kSrcMasterL, "MASTER L", "master"); add(am::Runtime::kSrcMasterR, "MASTER R", "master"); add(am::Runtime::kSrcMasterMono, "MASTER MONO", "master"); add(am::Runtime::kSrcMonL, "MONITOR L", "monitor"); add(am::Runtime::kSrcMonR, "MONITOR R", "monitor");
   for (int k = 0; k < kBuses; ++k) { add(am::Runtime::kSrcBus0L + 2 * k, buses_[k].name + " L", "bus"); add(am::Runtime::kSrcBus0L + 2 * k + 1, buses_[k].name + " R", "bus"); }
+  for (int k = 0; k < am::Runtime::kObjOutputs; ++k) add(am::Runtime::kSrcObj0 + k, QStringLiteral("CINEMA %1").arg(k + 1), "cinema");   // the CINEMA 128 stage's speaker channels (in the order of its layout)
   return l;
 }
+// ---- INPUT PORTS / XLR AUTO
+bool Engine::inputIsInterface() const {
+  if (!rt_ || !running() || devIn_ <= 0) return false;
+  const QString kind = ioInfo().value("inKind").toString(); if (kind == "interface") return true;
+  if (kind == "microphone" || kind == "headset" || kind == "headphones" || kind == "bluetooth" || kind == "webcam" || kind == "digital" || kind == "virtual") return false;
+  return backend() == "asio" || devIn_ > 2;   // an ASIO driver, or a device with more than a stereo pair of inputs
+}
+QVariantList Engine::inputPorts() const {
+  QVariantList l; if (!rt_ || !running()) return l; const int n = std::min(devIn_, static_cast<int>(am::Runtime::kInPorts));
+  for (int c = 0; c < n; ++c) { const double pk = rt_->inputPortPeak(c); const double db = pk > 1e-6 ? 20.0 * std::log10(pk) : -120.0; int on = -1; for (int s = 0; s < kStrips && on < 0; ++s) if (inRoute_[s] == c) on = s;
+    QVariantMap m; m["port"] = c; m["label"] = portName(c); m["db"] = db; m["live"] = db >= -45.0; m["strip"] = on; l << m; }
+  return l;
+}
+void Engine::setXlrAuto(int strip, bool on) {
+  if (strip < 0 || strip >= kStrips || xlrAuto_[static_cast<std::size_t>(strip)] == on) return; xlrAuto_[static_cast<std::size_t>(strip)] = on; portAuto_.erase(strip);
+  QStringList keep; for (int s = 0; s < kStrips; ++s) if (xlrAuto_[static_cast<std::size_t>(s)]) keep << QString::number(s); settings_.setValue("xlr/auto", keep); emit routingChanged();
+}
+int Engine::xlrAutoStep(int strip, double nowMs, const QVariantList& peakDb) {
+  if (!xlrAuto(strip)) return -1; const int n = std::min(static_cast<int>(peakDb.size()), static_cast<int>(am::PortAuto::kMax)); if (n <= 0) return -1;
+  double db[am::PortAuto::kMax]; bool taken[am::PortAuto::kMax]; for (int c = 0; c < n; ++c) { db[c] = peakDb[c].toDouble(); taken[c] = false; }
+  // a port another AUTO channel has already settled on (it carries a signal) is left to that channel, so two AUTO channels spread over two
+  // microphones. Channels with a fixed port do not block anything: by default every channel sits on the port of its own number.
+  for (int s = 0; s < kStrips; ++s) if (s != strip && xlrAuto(s) && inRoute_[s] >= 0 && inRoute_[s] < n && db[inRoute_[s]] >= -55.0) taken[inRoute_[s]] = true;
+  const int cur = inRoute_[strip] >= 0 && inRoute_[strip] < n ? inRoute_[strip] : -1;
+  if (inRoute_[strip] >= n && inRoute_[strip] >= 0) return -1;   // a program's sound, a network input: not a device port, AUTO leaves it alone
+  const int to = portAuto_[strip].step(nowMs, cur, db, n, taken); if (to >= 0) setInputRoute(strip, to); return to;
+}
 void Engine::setInputRoute(int strip, int input) { if (strip < 0 || strip >= kStrips) return; inRoute_[strip] = cleanRoute(input); if (rt_) rt_->setInputRoute(strip, inRoute_[strip]); emit routingChanged(); }
-void Engine::setOutputRoute(int out, int source) { if (out < 0 || out >= kOutputs) return; outRoute_[out] = source == am::Runtime::kSrcMasterMono ? source : std::clamp(source, 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); if (rt_) rt_->setOutputRoute(out, outRoute_[out]); emit routingChanged(); }
+void Engine::setOutputRoute(int out, int source) { if (out < 0 || out >= kOutputs) return; outRoute_[out] = source == am::Runtime::kSrcMasterMono || (source >= am::Runtime::kSrcObj0 && source < am::Runtime::kSrcObj0 + am::Runtime::kObjOutputs) ? source : std::clamp(source, 0, am::Runtime::kSrcBus0L + 2 * kBuses - 1); if (rt_) rt_->setOutputRoute(out, outRoute_[out]); emit routingChanged(); }
 void Engine::resetRouting() { for (int i = 0; i < kStrips; ++i) inRoute_[i] = i; for (int o = 0; o < kOutputs; ++o) outRoute_[o] = am::Runtime::defaultOutputSource(o); if (rt_) { for (int i = 0; i < kStrips; ++i) rt_->setInputRoute(i, inRoute_[i]); for (int o = 0; o < kOutputs; ++o) rt_->setOutputRoute(o, outRoute_[o]); } emit routingChanged(); }
 // ---- bus effects
 QVariantList Engine::fxCatalog() const { QVariantList l; for (const auto& [k, n] : am::fx::catalog()) { QVariantMap m; m["kind"] = QString::fromStdString(k); m["name"] = QString::fromStdString(n); l << m; } return l; }
@@ -2021,7 +2051,7 @@ QVariantList Engine::pages() const {
   static const P k[] = {
     {"START", "home", "HOME", "⌂", true},
     {"MIX", "mixer", "MIXER", "☰", true}, {"MIX", "arrange", "ARRANGE", "≡", true}, {"MIX", "dsp", "TONE (EQ)", "∿", true}, {"MIX", "rtaeq", "RTA EQ", "◭", true}, {"MIX", "master", "MASTERING", "◈", true}, {"MIX", "dyn", "COMPRESSOR", "⩏", true}, {"MIX", "gate", "NOISE GATE", "▣", true},
-    {"MIX", "fx", "EFFECTS", "✨", true}, {"MIX", "delay", "DELAY", "⧗", true}, {"MIX", "surround", "360 AUDIO", "◍", true}, {"MIX", "bus", "SEND TO", "⇉", true}, {"MIX", "dca", "GROUP FADERS", "☷", true}, {"MIX", "assign", "MUTE GROUPS", "⊘", true},
+    {"MIX", "fx", "EFFECTS", "✨", true}, {"MIX", "delay", "DELAY", "⧗", true}, {"MIX", "surround", "360 AUDIO", "◍", true}, {"MIX", "cinema", "CINEMA 128", "◎", true}, {"MIX", "bus", "SEND TO", "⇉", true}, {"MIX", "dca", "GROUP FADERS", "☷", true}, {"MIX", "assign", "MUTE GROUPS", "⊘", true},
     {"ROUTE", "io", "CONNECTIONS", "⚡", true}, {"ROUTE", "routing", "ROUTING", "⎇", true}, {"ROUTE", "frame", "I/O FRAME", "▦", true}, {"ROUTE", "amp", "AMP / SYSTEM", "⏚", true},
     {"METER", "meter", "LEVELS", "▓", true}, {"METER", "score", "SOUND SCORE", "★", true}, {"METER", "lufs", "LOUDNESS", "◎", true}, {"METER", "osc", "WAVEFORM", "∽", true}, {"METER", "phase", "PHASE", "☯", true}, {"METER", "acoustics", "ACOUSTICS", "⌇", true},
     {"SOURCE", "media", "STREAM & MEDIA", "▶", true}, {"SOURCE", "streaming", "STREAMING LINKS", "🔗", true}, {"SOURCE", "live", "LIVE SOURCES", "☉", true}, {"SOURCE", "ai", "AI MIX", "◇", true}, {"SOURCE", "assistant", "AI ASSISTANT", "✦", true}, {"SOURCE", "store", "STORE", "⬡", true}, {"SOURCE", "engctl", "ENGINE CONTROL", "⚡", true}, {"SOURCE", "tools", "TOOLS", "⚒", true}, {"SOURCE", "protools", "PRO TOOLS", "◉", true}, {"SOURCE", "plugins", "PLUGINS", "⬡", true}, {"SOURCE", "samples", "SAMPLES", "▦", true},
@@ -2115,6 +2145,9 @@ bool Engine::failover(const QString& why) {
 }
 void Engine::tick() {
   QVariantList m; QVariantMap t;
+  if (xlrAuto_.any() && rt_ && running() && devIn_ > 0 && !opening_) {   // XLR AUTO: each such channel follows the port that carries the signal
+    QVariantList db; const int n = std::min(devIn_, static_cast<int>(am::Runtime::kInPorts)); for (int c = 0; c < n; ++c) { const double pk = rt_->inputPortPeak(c); db << (pk > 1e-6 ? 20.0 * std::log10(pk) : -120.0); }
+    const double now = static_cast<double>(portClock_.elapsed()); for (int s = 0, nShown = shownStrips(); s < nShown; ++s) if (xlrAuto_[static_cast<std::size_t>(s)]) xlrAutoStep(s, now, db); }
   // DEVICE INVALIDATED: Windows took the device away under the stream (unplugged, disabled, its format changed, the audio service restarted).
   // The stream said so (Runtime::deviceLost): open it again, else fail over to the best device left, and read the list again; never a frozen console
   if (rt_ && !opening_ && rt_->deviceLost()) QMetaObject::invokeMethod(this, [this] { if (!rt_ || opening_ || !rt_->deviceLost()) return;

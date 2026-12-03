@@ -9,7 +9,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; VER="$(tr -d ' \n' < "$ROOT/native/amixos/version.txt")"
 # the host's Qt version: Qt6ConfigVersion.cmake on older packages, Qt6ConfigVersionImpl.cmake on newer ones, else Qt's own qtpaths / qmake
-QTCM=/usr/lib/x86_64-linux-gnu/cmake/Qt6
+QTCM="${QT_HOST_PATH:+$QT_HOST_PATH/lib/cmake/Qt6}"; QTCM="${QTCM:-/usr/lib/x86_64-linux-gnu/cmake/Qt6}"
 HOSTQT="$(grep -ho 'PACKAGE_VERSION "[0-9.]*"' "$QTCM/Qt6ConfigVersion.cmake" "$QTCM/Qt6ConfigVersionImpl.cmake" 2>/dev/null | head -1 | tr -dc '0-9.')"
 [ -n "$HOSTQT" ] || HOSTQT="$( (qtpaths6 --qt-query QT_VERSION || qmake6 -query QT_VERSION || qmake -query QT_VERSION) 2>/dev/null | head -1 | tr -dc '0-9.')"
 [ -n "$HOSTQT" ] || { echo "the host's Qt 6 version was not found (install qt6-base-dev, or pass the Windows kit's path as the first argument)"; exit 1; }
@@ -26,20 +26,33 @@ if [ -z "$KIT" ]; then
 fi
 [ -f "$KIT/lib/cmake/Qt6/Qt6Config.cmake" ] || { echo "not a Qt kit: $KIT"; exit 1; }
 # the kit's build tools are Windows programs: point them at the host's (same version)
-for t in moc rcc uic qmlcachegen qmltyperegistrar qmlimportscanner cmake_automoc_parser qlalr tracegen qvkgen; do h="/usr/lib/qt6/libexec/$t"; [ -x "$h" ] && { [ -L "$KIT/bin/$t.exe" ] || mv -f "$KIT/bin/$t.exe" "$KIT/bin/$t.exe.win"; ln -sf "$h" "$KIT/bin/$t.exe"; }; done
-B="$ROOT/build-win"; cmake -S "$ROOT/native/amixos" -B "$B" -DCMAKE_TOOLCHAIN_FILE="$ROOT/install/windows/mingw-cross.cmake" -DQT_WIN_KIT="$KIT" -DQT_HOST_PATH=/usr -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build "$B" -j"$(nproc)" --target amixos amixos-daemon amfb-hybrid amfb_network amfb_hybrid >/dev/null
+for t in moc rcc uic qmlcachegen qmltyperegistrar qmlimportscanner cmake_automoc_parser qlalr tracegen qvkgen; do h="${QT_HOST_LIBEXEC:-/usr/lib/qt6/libexec}/$t"; [ -x "$h" ] && { [ -L "$KIT/bin/$t.exe" ] || mv -f "$KIT/bin/$t.exe" "$KIT/bin/$t.exe.win"; ln -sf "$h" "$KIT/bin/$t.exe"; }; done
+# THE SRT EXTENSION (AmF X1 SRT.dll, NETWORK > SRT): SRT and Mbed TLS are fetched and built by scripts/build-srt.sh (static, into .srt/mingw)
+# unless AMFB_SRT_PREFIX names a prefix that already holds them. AMFB_SRT=0 leaves the extension out (the page then says it is not installed).
+SRTP="${AMFB_SRT_PREFIX:-}"
+if [ "${AMFB_SRT:-1}" != 0 ] && [ -z "$SRTP" ]; then sh "$ROOT/scripts/build-srt.sh" mingw "$ROOT/.srt/mingw" >/dev/null; SRTP="$ROOT/.srt/mingw"; fi
+[ "${AMFB_SRT:-1}" != 0 ] || SRTP=""
+# QT_HOST_PATH / QT_HOST_LIBEXEC: a host Qt that is not the system's (the same version as the kit), e.g. /opt/qt/6.7.3/gcc_64 and its libexec
+B="$ROOT/build-win"; cmake -S "$ROOT/native/amixos" -B "$B" -DCMAKE_TOOLCHAIN_FILE="$ROOT/install/windows/mingw-cross.cmake" -DQT_WIN_KIT="$KIT" -DQT_HOST_PATH="${QT_HOST_PATH:-/usr}" -DCMAKE_BUILD_TYPE=Release -DAMFB_SRT_PREFIX="$SRTP" >/dev/null
+cmake --build "$B" -j"$(nproc)" --target amixos amixos-daemon amfb-hybrid amfb_network amfb_hybrid amf_cinema_vst3 >/dev/null
+[ -z "$SRTP" ] || cmake --build "$B" -j"$(nproc)" --target amfb_srt >/dev/null
 D="$OUT/$NAME"; rm -rf "$D"; mkdir -p "$D/platforms" "$D/imageformats" "$D/qml"
 cp "$B/amixos.exe" "$D/"; cp "$(find "$B" -name amixos-daemon.exe | head -1)" "$D/AmF X1 Network.exe"; cp "$(find "$B" -name amfb-hybrid.exe | head -1)" "$D/AmF X1 Hybrid.exe"
 cp -r "$(find "$B" -maxdepth 2 -type d -name "AMFB Plugin Shell.vst3" | head -1)" "$D/"   # the PLUG-IN BUILDER exports copies of this shell (one VST3 that becomes each design)
+cp -r "$(find "$B" -maxdepth 2 -type d -name "AmF CINEMA PAN.vst3" | head -1)" "$D/"   # the CINEMA PAN 3D block as a VST3 plug-in for other programs (copy it into Common Files\VST3)
 cp "$(find "$B" -maxdepth 1 -name "AmF X1 Plugin Builder.exe" | head -1)" "$D/"
 cp "$(find "$B" -maxdepth 1 -name "AmF X1 Diagnostics.exe" | head -1)" "$D/"   # DIAGNOSTICS: its own program (speakers, headphones, microphones, drivers, report)   # the PLUG-IN BUILDER: its own program (TOOLS opens it from the console)
 cp "$(find "$B" -name "AmF X1 Network.dll" | head -1)" "$(find "$B" -name "AmF X1 Hybrid.dll" | head -1)" "$D/"   # the extensions the console loads into its own process   # the service program under the product's name
+if [ -n "$SRTP" ]; then cp "$(find "$B" -name "AmF X1 SRT.dll" | head -1)" "$D/"; x86_64-w64-mingw32-strip --strip-unneeded "$D/AmF X1 SRT.dll"
+  if x86_64-w64-mingw32-objdump -p "$D/AmF X1 SRT.dll" | grep -qiE "DLL Name: (libstdc.*|libgcc_s.*|libwinpthread.*)"; then echo "AmF X1 SRT.dll needs a compiler runtime DLL: link it statically"; exit 1; fi
+  mkdir -p "$D/licenses"; cp "$SRTP/licenses/SRT-LICENSE.txt" "$SRTP/licenses/MbedTLS-LICENSE.txt" "$D/licenses/"
+  printf 'AmF X1 SRT.dll contains, unchanged:\n  SRT (Secure Reliable Transport), https://github.com/Haivision/srt, tag v1.5.4, Mozilla Public License 2.0\n  Mbed TLS, https://github.com/Mbed-TLS/mbedtls, tag v3.6.2, Apache License 2.0\nBoth are built by scripts/build-srt.sh of the AmF X1 source.\n' > "$D/licenses/SRT-SOURCE.txt"
+  echo "SRT extension: included"; else echo "SRT extension: left out (AMFB_SRT=0)"; fi
 cp "$(find "$B" -name "amix_soxr.dll" | head -1)" "$D/"   # libsoxr (LGPL 2.1): its own DLL, loaded at run time, replaceable; the r8brain path works without it
 cp "$ROOT/management/windows/AmF X1 My Account.url" "$D/"   # MY ACCOUNT: the customer page of the licence server (management/customer); the vendor MANAGER never ships
 # our own programs must not lean on the C++ runtime DLLs of the Qt kit (an older libstdc++-6.dll lacks symbols the compiler here uses)
 for p in amixos.exe "AmF X1 Network.exe" "AmF X1 Hybrid.exe" "AmF X1 Network.dll" "AmF X1 Hybrid.dll"; do if x86_64-w64-mingw32-objdump -p "$D/$p" | grep -qiE "DLL Name: (libstdc.*|libgcc_s.*|libwinpthread.*)"; then echo "$p needs a compiler runtime DLL: link it statically"; exit 1; fi; done
-if [ -f "$ROOT/releases/windows/AmF X1.exe" ]; then cp "$ROOT/releases/windows/AmF X1.exe" "$ROOT/releases/windows/AudioMixerASIO64.dll" "$D/"; else node "$ROOT/scripts/build-native.js" --out "$D" >/dev/null; rm -f "$D/AmF X1 (32-bit).exe"; fi
+if [ -f "$ROOT/releases/windows/AmF X1.exe" ] && [ -f "$ROOT/releases/windows/AudioMixerASIO64.dll" ]; then cp "$ROOT/releases/windows/AmF X1.exe" "$ROOT/releases/windows/AudioMixerASIO64.dll" "$D/"; else node "$ROOT/scripts/build-native.js" --out "$D" >/dev/null; rm -f "$D/AmF X1 (32-bit).exe" "${D:?}"/AudioMixer-*-native-linux-*.tar.gz; fi
 # THE 32-BIT ASIO DRIVER (for 32-bit host programs): built here from source with i686-w64-mingw32 next to the 64-bit one. The setup registers
 # it with Windows' 32-bit regsvr32 (SysWOW64), which writes the 32-bit registry view; no 32-bit helper program is shipped for that.
 command -v i686-w64-mingw32-g++ >/dev/null || { echo "i686-w64-mingw32-g++ is needed for the 32-bit ASIO driver (apt install g++-mingw-w64-i686)"; exit 1; }
@@ -47,6 +60,9 @@ node -e 'require(process.argv[1]).buildAsio("x86", process.argv[2])' "$ROOT/scri
 for p in AudioMixerASIO64.dll AudioMixerASIO32.dll; do if x86_64-w64-mingw32-objdump -p "$D/$p" | grep -qiE "DLL Name: (libstdc.*|libgcc_s.*|libwinpthread.*)"; then echo "$p needs a compiler runtime DLL: link it statically"; exit 1; fi; done
 file "$D/AudioMixerASIO32.dll" | grep -q "PE32 executable (DLL).*Intel 80386" || { echo "AudioMixerASIO32.dll is not a 32-bit (i386) DLL"; exit 1; }
 for l in Qt6Core Qt6Gui Qt6Widgets Qt6Network Qt6OpenGL Qt6Qml Qt6QmlModels Qt6QmlWorkerScript Qt6Quick Qt6QuickControls2 Qt6QuickControls2Impl Qt6QuickTemplates2 Qt6QuickLayouts Qt6QuickShapes libgcc_s_seh-1 libstdc++-6 libwinpthread-1; do cp "$KIT/bin/$l.dll" "$D/"; done
+# Fusion imports the Basic style (its qmldir: "import QtQuick.Controls.Basic"), so the Basic libraries are REQUIRED: without them the Basic
+# plug-in cannot load, the main window's QML fails and amixos.exe runs with no window. Qt6Svg is what imageformats/qsvg.dll needs.
+for l in Qt6QuickControls2Basic Qt6QuickControls2BasicStyleImpl Qt6Svg; do cp "$KIT/bin/$l.dll" "$D/"; done
 for l in Qt6QuickControls2Fusion Qt6QuickControls2FusionStyleImpl; do [ -f "$KIT/bin/$l.dll" ] && cp "$KIT/bin/$l.dll" "$D/"; done   # the Fusion style (the console uses it: palette-driven, dark)
 # FFmpeg (LGPL 2.1+, decoders only, built by scripts/third_party/build-ffmpeg.sh windows): separate DLLs next to the program, opened at run
 # time (the program starts without them and anyone may replace them), with the licence and where the exact source is
@@ -60,6 +76,7 @@ cp "$KIT/plugins/platforms/qwindows.dll" "$D/platforms/"; mkdir -p "$D/tls"; cp 
 cp -r "$KIT/qml/QtQml" "$KIT/qml/QtQuick" "$KIT/qml/Qt" "$D/qml/" 2>/dev/null || true
 rm -rf "$D/qml/QtQuick/Controls/Imagine" "$D/qml/QtQuick/Controls/Material" "$D/qml/QtQuick/Controls/Universal" "$D/qml/QtQuick/Controls/Windows" "$D/qml/QtQuick/Controls/designer" "$D/qml/QtQuick/Particles"
 # QML modules the console never imports and whose Qt libraries are not shipped (they could not load anyway): left out of the package
+rm -rf "$D/qml/QtQuick/Effects"   # not imported by the console (and its plug-in needs Qt6QuickEffects.dll, which is not shipped)
 rm -rf "$D/qml/Qt/test" "$D/qml/Qt/labs" "$D/qml/QtQuick/Dialogs" "$D/qml/QtQuick/LocalStorage" "$D/qml/QtQml/XmlListModel"
 printf '[Paths]\nPrefix = .\nPlugins = .\nQml2Imports = qml\n' > "$D/qt.conf"; cp "$ROOT/LICENSE" "$D/" 2>/dev/null || true
 # the driver folder and its documents travel with the program: the Steinberg ASIO licence / usage guidelines / change list, third-party licences
@@ -96,24 +113,31 @@ cp "$ROOT"/bridge/sim/*.js "$D/web/bridge/bridge/sim/"; cp "$ROOT/engine/node/in
 # styles use them; the console runs Fusion, which falls back to Basic) are left out.
 for p in amixos.exe "AmF X1 Network.exe" "AmF X1 Hybrid.exe" "AmF X1 Diagnostics.exe" "AmF X1 Plugin Builder.exe"; do [ -f "$D/$p" ] && x86_64-w64-mingw32-strip --strip-all "$D/$p"; done
 for p in "AmF X1 Network.dll" "AmF X1 Hybrid.dll" amix_soxr.dll; do [ -f "$D/$p" ] && x86_64-w64-mingw32-strip --strip-unneeded "$D/$p"; done
-find "$D/AMFB Plugin Shell.vst3" -name '*.vst3' -type f -exec x86_64-w64-mingw32-strip --strip-unneeded {} \; 2>/dev/null || true
+find "$D/AMFB Plugin Shell.vst3" "$D/AmF CINEMA PAN.vst3" -name '*.vst3' -type f -exec x86_64-w64-mingw32-strip --strip-unneeded {} \; 2>/dev/null || true
 find "$D/qml" -name '*.qmltypes' -delete; rm -rf "$D/qml/QtQuick/tooling" "$D/qml/QtQuick/NativeStyle" "$D/qml/QtQuick/Controls/designer"
 # AmF X1 EXTRAS: a separate setup (install/windows/amfx1-extras.nsi) into the same folder. It carries the Plug-in Builder and its VST3 shell, the
 # Hybrid program and extension, the WEB STACK (web\: Node.js, nginx, the bridge, the browser remote page) with their licences, and the Steinberg
 # ASIO usage guidelines (a 4.7 MB PDF; the licensing agreement and the change list stay with the driver). The console finds each of them
 # missing on its own and shows "Install AmF X1 Extras" (TOOLS menu, NETWORK page, the store) instead of failing.
 E="$OUT/$NAME-extras"; rm -rf "$E"; mkdir -p "$E/licenses" "$E/drivers/asio"
-for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web; do [ -e "$D/$f" ] && mv "$D/$f" "$E/"; done
+for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3" "AmF CINEMA PAN.vst3" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web; do [ -e "$D/$f" ] && mv "$D/$f" "$E/"; done
 [ -f "$D/drivers/asio/Steinberg ASIO Usage Guidelines.pdf" ] && mv "$D/drivers/asio/Steinberg ASIO Usage Guidelines.pdf" "$E/drivers/asio/"
 for f in NODEJS-LICENSE.txt NGINX-LICENSE.txt NGINX-zlib-LICENSE.txt NGINX-PCRE-LICENCE.txt NGINX-OpenSSL-LICENSE.txt WEB-STACK-SOURCES.txt; do [ -f "$D/licenses/$f" ] && mv "$D/licenses/$f" "$E/licenses/"; done
 # PACKAGE CHECK (core): the console, the network service and its extension, Diagnostics, both ASIO drivers and the Qt runtime; none of the extras
+# NOTHING MISSING: every Qt / compiler-runtime / own DLL that a shipped program or plug-in imports must be in the folder (a missing one
+# is a program that does not start, or starts with no window, on the user's PC).
+have="$(find "$D" -iname '*.dll' | sed 's|.*/||' | tr 'A-Z' 'a-z' | sort -u)"; miss="$(mktemp)"
+find "$D" \( -iname '*.dll' -o -iname '*.exe' \) -not -path "$D/web/*" | while IFS= read -r f; do
+  for d in $(x86_64-w64-mingw32-objdump -p "$f" 2>/dev/null | awk '/DLL Name/{print tolower($3)}' | grep -E '^(qt6|libgcc|libstdc|libwinpthread|libc\+\+|libunwind|amix|audiomixer)'); do
+    echo "$have" | grep -qxF "$d" || echo "  $d  (needed by ${f#$D/})" >> "$miss"; done; done
+if [ -s "$miss" ]; then echo "missing DLLs in the package:" >&2; cat "$miss" >&2; rm -f "$miss"; exit 1; fi; rm -f "$miss"
 for f in amixos.exe "AmF X1 Network.exe" "AmF X1 Network.dll" "AmF X1.exe" "AmF X1 Diagnostics.exe" AudioMixerASIO64.dll AudioMixerASIO32.dll Qt6Core.dll Qt6Network.dll platforms/qwindows.dll qml/QtQuick/Controls/Fusion/qmldir qml/QtQuick/Controls/Basic/qmldir; do
   [ -s "$D/$f" ] || { echo "PACKAGE CHECK: $f is missing from $D"; exit 1; }; done
-for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web; do [ -e "$D/$f" ] && { echo "PACKAGE CHECK: $f belongs to the extras, not to $D"; exit 1; }; done
+for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3" "AmF CINEMA PAN.vst3" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web; do [ -e "$D/$f" ] && { echo "PACKAGE CHECK: $f belongs to the extras, not to $D"; exit 1; }; done
 x86_64-w64-mingw32-objdump -p "$D/AmF X1 Network.exe" | grep -qiE "DLL Name: (Qt6Network|ws2_32)\.dll" || { echo "PACKAGE CHECK: AmF X1 Network.exe has no network imports"; exit 1; }
 for p in amixos.exe "AmF X1 Network.exe" "AmF X1 Diagnostics.exe"; do x86_64-w64-mingw32-objdump -p "$D/$p" | sed -n 's/.*DLL Name: //p' | while read -r l; do case "$l" in [Qq]t6*|amix_*|av*|sw*|lib*) [ -f "$D/$l" ] || { echo "PACKAGE CHECK: $p needs $l, not in the package"; exit 1; };; esac; done; done
 # PACKAGE CHECK (extras): the Plug-in Builder with its shell, Hybrid and the web stack
-for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3/Contents" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web/remote/index.html web/node/node.exe web/nginx/nginx.exe web/nginx/conf/mime.types web/nginx/conf/nginx.conf.in web/start-web-stack.cmd web/stop-web-stack.cmd web/bridge/bridge/server.js web/bridge/engine/node/index.js web/bridge/package.json licenses/NODEJS-LICENSE.txt licenses/NGINX-LICENSE.txt; do
+for f in "AmF X1 Plugin Builder.exe" "AMFB Plugin Shell.vst3/Contents" "AmF CINEMA PAN.vst3/Contents/x86_64-win/AmF CINEMA PAN.vst3" "AmF CINEMA PAN.vst3/Contents/Resources/NOTICE.txt" "AmF X1 Hybrid.exe" "AmF X1 Hybrid.dll" web/remote/index.html web/node/node.exe web/nginx/nginx.exe web/nginx/conf/mime.types web/nginx/conf/nginx.conf.in web/start-web-stack.cmd web/stop-web-stack.cmd web/bridge/bridge/server.js web/bridge/engine/node/index.js web/bridge/package.json licenses/NODEJS-LICENSE.txt licenses/NGINX-LICENSE.txt; do
   [ -e "$E/$f" ] || { echo "PACKAGE CHECK: $f is missing from $E"; exit 1; }; done
 grep -q '/api/' "$E/web/remote/index.html" || { echo "PACKAGE CHECK: web/remote/index.html is not the browser remote"; exit 1; }
 for p in "AmF X1 Plugin Builder.exe" "AmF X1 Hybrid.exe"; do x86_64-w64-mingw32-objdump -p "$E/$p" | sed -n 's/.*DLL Name: //p' | while read -r l; do case "$l" in [Qq]t6*|lib*) [ -f "$D/$l" ] || { echo "PACKAGE CHECK: $p needs $l, not in the core package"; exit 1; };; esac; done; done

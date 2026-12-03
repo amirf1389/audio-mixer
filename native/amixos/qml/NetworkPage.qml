@@ -53,6 +53,7 @@ Item {
                 Btn { objectName: "netViewControl"; label: i18n.t("REMOTE CONTROL", i18n.lang); on: page.view === 0; onClicked: page.view = 0 }
                 Btn { objectName: "netViewAudio"; label: i18n.t("AUDIO + MIDI", i18n.lang); on: page.view === 1; onColor: Theme.cyan; onClicked: page.view = 1 }
                 Btn { objectName: "netViewDante"; label: i18n.t("DANTE + CLOCK", i18n.lang); on: page.view === 2; onColor: "#ef4444"; onClicked: page.view = 2 }
+                Btn { objectName: "netViewSrt"; label: i18n.t("SRT", i18n.lang); on: page.view === 3; onColor: Theme.emerald; onClicked: page.view = 3 }
                 Rectangle { id: gb116; implicitWidth: devT.implicitWidth + 14; implicitHeight: 18; radius: 7; color: Qt.rgba(1, 0.7, 0.2, 0.18); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb116.color) } GradientStop { position: 1; color: Theme.btnBottom(gb116.color) } } border.color: Theme.amber
                     Text { id: devT; anchors.centerIn: parent; text: i18n.t("IN DEVELOPMENT IN THIS VERSION", i18n.lang); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } }
                 Text { text: i18n.t("OSC ", i18n.lang) + osc.status; color: osc.enabled ? Theme.emerald : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
@@ -61,6 +62,7 @@ Item {
                 Btn { label: osc.enabled ? i18n.t("STOP SERVER", i18n.lang) : i18n.t("START SERVER", i18n.lang); on: !osc.enabled; onColor: Theme.emerald; onClicked: osc.enabled = !osc.enabled } } }
         AoipPanel { visible: page.view === 1; Layout.fillWidth: true; Layout.fillHeight: true }
         DantePanel { visible: page.view === 2; Layout.fillWidth: true; Layout.fillHeight: true; onOpenAudio: page.view = 1 }
+        SrtPanel { visible: page.view === 3; Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 470 }
         RowLayout { visible: page.view === 0; Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
             Rectangle { Layout.preferredWidth: 400; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.line
                 ColumnLayout { anchors.fill: parent; anchors.margins: 12; spacing: 8

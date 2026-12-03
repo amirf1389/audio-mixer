@@ -48,6 +48,16 @@ int main(int argc, char** argv) {
     double ein = 0, eout = 0; for (int b = 0; b < 400; ++b) { for (int i = 0; i < 256; ++i) { l[i] = nz(); r[i] = nz(); ein += double(l[i]) * l[i]; } d->process(di, dout, 256); if (b > 100) for (int i = 0; i < 256; ++i) eout += double(ol[i]) * ol[i]; }
     const double down = 10 * std::log10(ein * 299.0 / 400.0 / (eout + 1e-30)); if (!(down > 10)) std::fprintf(stderr, "de-hiss down %.2f dB\n", down); CHECK(down > 11.9);   // REDUCTION 12 dB, full band
     std::printf("vst3_test: AmF DE-HISS.vst3 loads, stereo, latency 1024 = measured delay, LEARN then %.1f dB off the hiss\n", down); }
+  if (argc > 3) {   // AmF CINEMA PAN.vst3 (the CINEMA PAN 3D block in the shell): loads, stereo, its eleven knobs, moves the sound to the right ear, LIMIT holds -1 dBFS
+    std::vector<vst3::ClassInfo> cc; CHECK(vst3::inspect(argv[3], cc, err)); CHECK(cc.size() == 1 && cc[0].name == "AmF CINEMA PAN" && cc[0].subCategories == "Fx|Spatial");
+    auto c = vst3::Plugin::load(argv[3], "", 48000, 256, err); CHECK(c); CHECK(c->inputChannels() == 2 && c->outputChannels() == 2 && c->latencySamples() == 0 && c->hasBypass());
+    const auto cp = c->params(); CHECK(cp.size() == 12 && cp[0].title == "AZIMUTH" && cp[1].title == "ELEVATION" && cp[10].title == "RENDER"); CHECK(c->paramText(cp[0].id, 0.5) == "FRONT" && c->paramText(cp[10].id, 0.0) == "BINAURAL");
+    std::vector<float> l(256), r(256), ol(256), orr(256); const float* ci[2] = {l.data(), r.data()}; float* cout_[2] = {ol.data(), orr.data()}; double ph = 0;
+    auto level = [&](double amp, double& er) { double el = 0; er = 0; for (int b = 0; b < 120; ++b) { for (int i = 0; i < 256; ++i) { l[i] = r[i] = static_cast<float>(amp * std::sin(ph)); ph += 2 * 3.14159265358979 * 2000 / 48000; } c->process(ci, cout_, 256); if (b >= 60) for (int i = 0; i < 256; ++i) { el += double(ol[i]) * ol[i]; er += double(orr[i]) * orr[i]; } } return el; };
+    c->setParam(cp[0].id, 0.75); double er = 0; const double el = level(0.3, er); CHECK(er > 2 * el);   // 90 degrees to the right, 2 kHz: the right ear clearly louder
+    c->setParam(cp[0].id, 0.25); double er2 = 0; const double el2 = level(0.3, er2); CHECK(el2 > 2 * er2);
+    c->setParam(cp[9].id, 1.0); float pk = 0; for (int b = 0; b < 60; ++b) { for (int i = 0; i < 256; ++i) l[i] = r[i] = 0.9f; c->process(ci, cout_, 256); for (int i = 0; i < 256; ++i) pk = std::max({pk, std::fabs(ol[i]), std::fabs(orr[i])}); } CHECK(pk <= 0.8913f && pk > 0.5f);
+    std::printf("vst3_test: AmF CINEMA PAN.vst3 loads, stereo, 11 knobs + bypass, right ear %.1f dB over the left at 90 R, limit %.3f\n", 10 * std::log10(er / (el + 1e-30)), pk); }
   std::printf("vst3_test: scan / inspect / load, mono bus, params + text, ring to the audio thread, bypass, state round trip, MonoInsert on a strip OK (%s)\n", classes[0].name.c_str());
   return 0;
 }

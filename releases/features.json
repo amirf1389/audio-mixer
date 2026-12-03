@@ -2,15 +2,55 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.3",
+   "date": "2026-12-03",
+   "title": "1.27.3.3: licences reach the vendor's portal from any network",
+   "items": [
+    "CHANGE · LICENSE: a new copy looks for the licence portal at the vendor's public address instead of on its own computer, so ACTIVATE ONLINE, a product key and the 30-day trial work for a customer anywhere. An address typed on the LICENSE page is kept"
+   ]
+  },
+  {
+   "version": "1.27.3.2",
+   "date": "2026-12-03",
+   "title": "1.27.3.2: a proper chooser for the plug-in rack",
+   "items": [
+    "NEW · MIXER · PLUGIN RACK: ADD EFFECT and a rack slot open a chooser instead of one long menu: the kinds on the left (channel stages, the AmF X1 effects by kind, the VST plug-ins found), the choices as cards, FIND by name or maker across all of them; one click puts the choice into the slot. BYPASS, CLEAR SLOT, RESCAN VST and Pro-Q are along the bottom",
+    "FIX · MIXER · the right-click effect list shows the I/O FRAME objects again"
+   ]
+  },
+  {
+   "version": "1.27.3.1",
+   "date": "2026-12-03",
+   "title": "1.27.3.1: the mixer's faders stay in view",
+   "items": [
+    "FIX · MIXER: the channel strips fit the room they have, so the faders are in view without scrolling on a laptop screen (1366 x 768, 1280 x 720) and in a window that is not maximised. A strip gives up what it can do without first: the big VU, then the easy keys, then the STACK (the thin IN / OUT / GR meters beside the fader stay); with the window maximised on a 1080p screen everything shows as before",
+    "FIX · MIXER: after the window had been tall once (maximised, then restored) the strips stayed that tall and the faders were left below the bottom edge; the strips now follow the window both ways"
+   ]
+  },
+  {
+   "version": "1.27.3.0",
+   "date": "2026-12-03",
+   "title": "1.27.3.0: CINEMA 128 object pan stage, compact effect chooser, SRT, licence server through a tunnel",
+   "items": [
+    "NEW · MIX · CINEMA 128: an object pan stage beside the stereo mix: 128 inputs (a 7.1.2 bed of 10 channels and 118 objects), each object placed all the way round, over and under the listener; speaker rooms from 2.0 to 9.1.6 and headphones; a stage master with room reverb, compressor, limiter, level and LFE; the first six plug-in slots of the input's strip open from the page. Our own renderer, not a Dolby Atmos renderer",
+    "NEW · AmF CINEMA PAN (VST3, in AmF X1 Extras): the single-channel form for other programs, stereo in and out; also CINEMA PAN 3D in the effect list",
+    "FIX · EFFECTS: the effect chooser is compact (the effects under their kind, about three times as many in view) with FIND; the chosen effect is always brought into view, and the scroll bar no longer slides away with the list",
+    "FIX · MIXER · ADD EFFECT: DE-HISS, CINEMA PAN 3D and the I/O FRAME objects sit under their kind instead of OTHER",
+    "NEW · NETWORK · SRT: the main mix out and a stereo stream in over SRT (AmF X1 LINK or MPEG-TS)",
+    "FIX · LICENCE: the console names itself to the licence server, so a server reached through a tunnel (ngrok's free plan) answers it instead of sending a warning page",
+    "FIX · VST3: the plug-ins built from the shell no longer need an extra DLL beside them; the console's window opens after install on a PC without the Basic style"
+   ]
+  },
+  {
    "version": "1.27.2.0",
    "date": "2026-11-30",
    "title": "1.27.2.0: two wide channels per view on the phone, Spotify as a live input",
    "items": [
     "NEW · PHONE MIXER upright: two channel strips per view instead of four, wider strips, taller faders and a larger INFO line; swipe to the next page of two channels (the scroll stops on a page); the INFO line above the fader and the bottom bar are kept; on its side and on a tablet more channels stay across",
     "NEW · SPOTIFY (media player) as a player strip source: now playing title and artist and PREV / PLAY/PAUSE / NEXT through Android's own media session (notification access, as on the PLAY page), the sound through Android's playback capture; when Spotify does not allow capture the strip says so (control only) and its fader sets the phone's media volume; live only, the recorder refuses while it is on a strip; no Spotify SDK"
-    ]
-   },
-   {
+   ]
+  },
+  {
    "version": "1.27.1.2",
    "date": "2026-11-29",
    "title": "1.27.1.2: IAMF codec support and synced L/R master faders",

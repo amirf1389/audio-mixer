@@ -17,6 +17,24 @@ Item {
     readonly property var presetCats: { const c = []; for (let i = 0; i < allPresets.length; ++i) if (c.indexOf(allPresets[i].category) < 0) c.push(allPresets[i].category); return c }
     function presetsShown() { const f = presetFilter.toLowerCase(); const out = []; for (let i = 0; i < allPresets.length; ++i) { const p = allPresets[i]; if (p.category !== presetCat) continue; if (f && p.name.toLowerCase().indexOf(f) < 0) continue; out.push(p) } return out }
     readonly property var catalog: engine.fxCatalog()
+    // THE CHOOSER'S ROWS: the effects under their kind, or (while something is typed in FIND) just the ones whose name holds it
+    property string fxFilter: ""
+    readonly property var fxGroups: [["SPACE / DELAY", ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"]], ["DYNAMICS", ["opto", "glue", "multiband", "maximizer", "transient", "deesser", "desquash", "peakremover", "barrier", "rider", "clean", "antifeedback", "dehiss"]],
+        ["EQ / TONE", ["dyneq", "dualeq", "automiceq", "mseq", "isoeq", "wshape", "exciter", "subsynth"]], ["SATURATION / AMPS", ["analog", "drive", "tubeamp", "preamp", "postamp", "regulator", "protect", "tape", "convclip", "crusher"]],
+        ["MODULATION", ["chorus", "flanger", "phaser", "tremolo", "wah", "mod", "autopan", "pitch", "doubler"]], ["SPATIAL / UTILITY", ["cinema", "iamfelement", "iamfrender", "imager", "sampler"]], ["I/O FRAME", ["aec", "hybrid", "logic"]]]
+    readonly property var fxRows: { const rows = [], seen = {}, f = page.fxFilter, by = {}; for (let i = 0; i < catalog.length; ++i) by[catalog[i].kind] = catalog[i]
+        const want = function (c) { return f === "" || String(c.name).toLowerCase().indexOf(f) >= 0 || String(i18n.t(c.name, i18n.lang)).toLowerCase().indexOf(f) >= 0 || c.kind.indexOf(f) >= 0 }
+        for (let g = 0; g < fxGroups.length; ++g) { const items = []; for (const k of fxGroups[g][1]) { const c = by[k]; if (c) { seen[k] = true; if (want(c)) items.push({ kind: c.kind, name: c.name }) } }
+            if (items.length) { if (f === "") rows.push({ head: true, name: fxGroups[g][0] }); for (const it of items) rows.push(it) } }
+        const rest = []; for (let i = 0; i < catalog.length; ++i) if (!seen[catalog[i].kind] && want(catalog[i])) rest.push({ kind: catalog[i].kind, name: catalog[i].name })   // an effect no kind lists yet: never left out
+        if (rest.length) { if (f === "") rows.push({ head: true, name: "OTHER" }); for (const it of rest) rows.push(it) }
+        return rows }
+    function showChosen() { const k = page.fx.kind; if (!k) return; for (let i = 0; i < fxRows.length; ++i) if (fxRows[i].kind === k) { if (i <= 1) fxList.positionViewAtBeginning(); else fxList.positionViewAtIndex(i, ListView.Contain); return } }   // the first effect: its kind's header stays in view
+    onBusChanged: Qt.callLater(showChosen)
+    onFxRowsChanged: Qt.callLater(showChosen)
+    readonly property string chosenKind: page.fx ? page.fx.kind : ""
+    onChosenKindChanged: Qt.callLater(showChosen)
+    Component.onCompleted: Qt.callLater(showChosen)
     readonly property var b: engine.busState[bus]
     readonly property var fx: (tick, engine.busFx(bus))
     // the bus meters only while the page is shown: engine.busMeters converts all 16 buses on every meter update, also behind another page
@@ -47,14 +65,23 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 10; spacing: 4
                     Text { text: i18n.t("EFFECT", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; font.letterSpacing: 2 }
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 30; radius: 6; color: page.fx.kind === "" ? Theme.ov(0.16) : Theme.ov(0.05); border.color: Theme.lineSoft
-                        Text { anchors.centerIn: parent; text: i18n.t("NONE", i18n.lang); color: Theme.ink; font.family: Theme.mono; font.pixelSize: 9; font.bold: true } MouseArea { anchors.fill: parent; onClicked: engine.setBusFx(page.bus, "") } }
-                    // THE LIST SCROLLS: 51 effects do not fit the panel's height (the lower ones were cut off and could not be reached)
-                    Flickable { id: fxList; objectName: "fxList"; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentHeight: fxCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
-                    Column { id: fxCol; width: fxList.width - 8; spacing: 4
-                    Repeater { model: page.catalog; delegate: Rectangle { width: fxCol.width; height: 30; implicitHeight: 30; radius: 6; color: page.fx.kind === modelData.kind ? Theme.violet : Theme.ov(0.05); border.color: Theme.lineSoft
-                        Text { anchors.centerIn: parent; text: i18n.t(modelData.name ?? "", i18n.lang); color: page.fx.kind === modelData.kind ? "#000" : Theme.ink; font.family: Theme.mono; font.pixelSize: 9; font.bold: true } MouseArea { anchors.fill: parent; onClicked: engine.setBusFx(page.bus, modelData.kind) } } } }
-                    Rectangle { visible: fxList.contentHeight > fxList.height; anchors.right: parent.right; width: 4; radius: 2; color: Theme.ov(0.35); y: fxList.height > 0 ? fxList.contentY / fxList.contentHeight * fxList.height : 0; height: Math.max(24, fxList.height * fxList.height / Math.max(1, fxList.contentHeight)) } }
+                    // FIND: type a few letters and the list shows only the effects whose name holds them
+                    TextField { id: fxFind; objectName: "fxFind"; Layout.fillWidth: true; implicitHeight: 22; leftPadding: 6; rightPadding: 6; topPadding: 0; bottomPadding: 0; placeholderText: i18n.t("find an effect…", i18n.lang); placeholderTextColor: Theme.dim; color: Theme.ink; font.family: Theme.mono; font.pixelSize: 9; selectByMouse: true
+                        background: Rectangle { radius: 5; color: Theme.cardRaised; border.color: fxFind.activeFocus ? Theme.amber : Theme.line } onTextChanged: page.fxFilter = text.trim().toLowerCase() }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 20; radius: 5; color: page.fx.kind === "" ? Theme.ov(0.16) : Theme.ov(0.05); border.color: Theme.lineSoft
+                        Text { anchors.centerIn: parent; text: i18n.t("NONE", i18n.lang); color: Theme.ink; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: engine.setBusFx(page.bus, "") } }
+                    // THE LIST, COMPACT: the effects under their kind (small headers), 20 px a row, so about three times as many show at once.
+                    // The chosen effect is always brought into view (it used to stay out of sight below the fold), and the scroll bar sits
+                    // beside the list, not inside what scrolls (it used to slide away with the rows).
+                    ListView { id: fxList; objectName: "fxList"; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds; model: page.fxRows
+                        ScrollBar.vertical: ScrollBar { policy: fxList.contentHeight > fxList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff; width: 6 }
+                        delegate: Item { width: fxList.width - 8; height: modelData.head ? 16 : 20
+                            Text { visible: modelData.head === true; anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.bottomMargin: 2; text: i18n.t(modelData.name ?? "", i18n.lang); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 7; font.bold: true; font.letterSpacing: 1.5 }
+                            Rectangle { visible: !modelData.head; anchors.fill: parent; radius: 4; color: page.fx.kind === modelData.kind ? Theme.violet : fxRowH.hovered ? Theme.ov(0.12) : Theme.ov(0.05); border.color: Theme.lineSoft
+                                HoverHandler { id: fxRowH }
+                                Text { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 4; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: i18n.t(modelData.name ?? "", i18n.lang); color: page.fx.kind === modelData.kind ? "#000" : Theme.ink; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                                MouseArea { anchors.fill: parent; onClicked: engine.setBusFx(page.bus, modelData.kind) } } }
+                        Text { visible: fxList.count === 0; anchors.centerIn: parent; text: i18n.t("no effect by that name", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 } }
                     Text { Layout.fillWidth: true; text: i18n.t("Send strips to this bus on SEND TO (POST for effects). The wet signal returns to the master at RETURN and to the bus outputs ", i18n.lang) + (page.b ? page.b.outputs : "") + "."; color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; wrapMode: Text.WordWrap }
                 }
             }
