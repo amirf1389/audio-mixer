@@ -33,7 +33,9 @@ object PresetPack {
     // the vendor's public key (bridge/license-public.json): the only key an update manifest is trusted with
     private const val VENDOR_X = "tJXmvTq-SLJefaOCMNRpLxVMQ8gVei0-BBiItaQnYdc"
     private const val VENDOR_Y = "KWXyQr4ijdxQmWi9mBNoXIC3Kt7BwBN543pdKlvhBwA"
-    const val MANIFEST_URL = "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/update.json"
+    /** 1.27.3.6: updates come from the vendor's .dev address first (the licence / OTA portal over ngrok), GitHub when it does not answer */
+    const val MANIFEST_URL = "https://nonimperialistically-sappy-susannah.ngrok-free.dev/update.json"
+    const val FALLBACK_MANIFEST_URL = "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/update.json"
     private const val CACHE = "presets-pack.json"
 
     fun parse(text: String): Pack? = runCatching {
@@ -101,7 +103,7 @@ object PresetPack {
 
     /** checks online (run off the main thread): the signed manifest, then the pack from [portal] (the licence portal) or the manifest's URL */
     fun refresh(c: Context, portal: String? = null): Boolean = runCatching {
-        val env = get(MANIFEST_URL) ?: return false
+        val env = get(MANIFEST_URL) ?: get(FALLBACK_MANIFEST_URL) ?: return false
         val m = verifiedManifest(String(env, Charsets.UTF_8))?.optJSONObject("presets") ?: return false
         for (u in listOfNotNull(portal?.trimEnd('/')?.plus("/portal/presets"), m.optString("url").takeIf { it.startsWith("https://") })) {
             val bytes = get(u) ?: continue
@@ -112,5 +114,5 @@ object PresetPack {
     }.getOrDefault(false)
 
     private fun get(u: String): ByteArray? { val h = URL(u).openConnection() as HttpURLConnection
-        return try { h.connectTimeout = 8000; h.readTimeout = 15000; if (h.responseCode != 200) null else h.inputStream.use { it.readBytes() }.takeIf { it.size < 8 * 1024 * 1024 } } finally { h.disconnect() } }
+        return try { h.setRequestProperty("ngrok-skip-browser-warning", "1"); h.connectTimeout = 8000; h.readTimeout = 15000; if (h.responseCode != 200) null else h.inputStream.use { it.readBytes() }.takeIf { it.size < 8 * 1024 * 1024 } } finally { h.disconnect() } }
 }

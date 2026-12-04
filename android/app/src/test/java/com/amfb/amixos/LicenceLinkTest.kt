@@ -30,7 +30,7 @@ class LicenceLinkTest {
     @Test fun usesTheDefaultPortalAndTheEngineLicence() {
         val c = ApplicationProvider.getApplicationContext<Context>()
         Prefs.local(c).edit().remove(LicenceLink.KEY).commit()
-        assertEquals("https://licence.amirfakhribadri.my/licence/?machine=0A1B-2C3D-4E5F-6071-8293&edition=master",
+        assertEquals("https://nonimperialistically-sappy-susannah.ngrok-free.dev/licence/?machine=0A1B-2C3D-4E5F-6071-8293&edition=master",
             LicenceLink.forLicence(c, """{"state":"active","plan":"master","machine":"0A1B-2C3D-4E5F-6071-8293"}"""))
         Prefs.local(c).edit().putString(LicenceLink.KEY, "https://portal.example.net").commit()
         assertEquals("https://portal.example.net/licence/", LicenceLink.forLicence(c, "not json"))

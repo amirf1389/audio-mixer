@@ -26,7 +26,6 @@ class HomeActivity : FitActivity() {
         val o = getColor(R.color.accent); val c = getColor(R.color.cyan); val v = Color.parseColor("#A78BFA"); val g = Color.parseColor("#34D399"); val y = Color.parseColor("#FBBF24")
         return listOf(
             Tile("RemoteActivity", "☰", R.string.home_mixer, R.string.home_mixer_sub, o) { Nav.go(this, RemoteActivity::class.java) },
-            Tile("LocalMixerActivity", "🎙", R.string.home_phone, R.string.home_phone_sub, c) { Nav.go(this, LocalMixerActivity::class.java) },
             Tile("EqActivity", "∿", R.string.home_eq, R.string.home_eq_sub, v) { pickEqChannel() },
             Tile("RtaEqActivity", "▥", R.string.home_rta, R.string.home_rta_sub, c) { Nav.go(this, RtaEqActivity::class.java) },
             Tile("SamplePadsActivity", "▦", R.string.home_pads, R.string.home_pads_sub, Color.parseColor("#F472B6")) { Nav.go(this, SamplePadsActivity::class.java) },
@@ -49,7 +48,7 @@ class HomeActivity : FitActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // STANDALONE MODE: opened from the launcher with "Open the phone mixer at start" on, the phone's own mixer comes up (HOME stays behind it)
-        if (savedInstanceState == null && intent?.action == android.content.Intent.ACTION_MAIN && Prefs.startInPhoneMixer(this)) startActivity(android.content.Intent(this, LocalMixerActivity::class.java))
+        if (false) startActivity(android.content.Intent(this, LocalMixerActivity::class.java))
         if (savedInstanceState == null) AppUpdater.checkOnStart(this)   // AUTO UPDATES (at most once per 12 h)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 40, 32, 32) }
         page.addView(TextView(this).apply { text = "AMF X1"; setTextColor(getColor(R.color.accent)); textSize = 28f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.18f })
@@ -66,7 +65,7 @@ class HomeActivity : FitActivity() {
                 addView(TextView(this@HomeActivity).apply { text = getString(title); textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.08f; maxLines = 1 })
                 addView(TextView(this@HomeActivity).apply { text = getString(sub); textSize = 12f; setTextColor(getColor(R.color.dim)); maxLines = 2 }) })
             addView(TextView(this@HomeActivity).apply { text = "›"; textSize = 30f; setTextColor(color) }) })
-        big("homePhone", "🎚", R.string.home_simple_phone, R.string.home_simple_phone_sub, getColor(R.color.cyan)) { Nav.go(this, LocalMixerActivity::class.java) }
+        if (false) big("homePhone", "🎚", R.string.home_simple_phone, R.string.home_simple_phone_sub, getColor(R.color.cyan)) { Nav.go(this, LocalMixerActivity::class.java) }
         big("homeConsole", "☰", R.string.home_simple_console, R.string.home_simple_console_sub, getColor(R.color.accent)) { Nav.go(this, RemoteActivity::class.java) }
         big("homeSettings", "⚙", R.string.home_simple_settings, R.string.home_simple_settings_sub, Color.parseColor("#C2C7CF")) { Nav.go(this, SettingsActivity::class.java) }
         page.addView(simple)
@@ -127,7 +126,8 @@ class HomeActivity : FitActivity() {
     // ---- THIS PHONE: the local mixer's card. What it is set to, OPEN, whether the app starts in it, one-tap chains for CH 1, and the
     //      other things the phone does by itself (recorder, mixdown, tools, its inputs and outputs).
     internal fun drawPhone() {
-        phoneCard.removeAllViews(); val cyan = getColor(R.color.cyan); val dim = getColor(R.color.dim); val p = Prefs.local(this)
+        phoneCard.removeAllViews(); phoneCard.visibility = android.view.View.GONE; return   // 1.27.3.6: the phone's own mixer is the AmF X1 Mixer app now
+        @Suppress("UNREACHABLE_CODE") val cyan = getColor(R.color.cyan); val dim = getColor(R.color.dim); val p = Prefs.local(this)
         phoneCard.addView(TextView(this).apply { text = getString(R.string.home_phone_card); setTextColor(cyan); textSize = 12f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.15f })
         val hal = runCatching { AudioHal.read(this) }.getOrNull()
         val inText = if (!Prefs.localInputOn(this)) getString(R.string.home_phone_input_off) else getString(when (p.getInt("inChannels", 1)) { 2 -> R.string.lm_stereo; LocalMixerActivity.INPUTS -> R.string.lm_multi_in; else -> R.string.lm_mono })
