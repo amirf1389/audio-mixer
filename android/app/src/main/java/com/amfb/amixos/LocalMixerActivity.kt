@@ -228,6 +228,13 @@ class LocalMixerActivity : FitActivity() {
         if (embedded) {
             for (t in Nav.tabs(true).filter { it != Nav.Tab.MIXER && Features.tabOn(Prefs.remote(this), it) })
                 appRow.addView(PadButton(this, t.glyph + " " + getString(t.label), cyan, 11f).apply { contentDescription = "app_" + t.name.lowercase(); layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { Nav.go(this@LocalMixerActivity, t.target) } })
+            // APPS AUDIO on the MIX page (as PLAY has it): other apps' sound on a player strip, through Android's own consent prompt every
+            // session, the capture notification while it runs, never recorded or saved, and stopped when the mixer is closed
+            appRow.addView(PadButton(this, if (AppCapture.running) "■ " + getString(R.string.lm_apps_stop) else "🔒 " + getString(R.string.lm_apps_key), if (AppCapture.running) ConsoleUi.RED else cyan, 11f).apply { contentDescription = "appsAudio"; on = AppCapture.running
+                layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { appsAudio() } })
+            // UPDATES: checks the .dev update address now (GitHub when it does not answer)
+            appRow.addView(PadButton(this, "⟳ " + getString(R.string.lm_update_key), cyan, 11f).apply { contentDescription = "updateNow"
+                layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { AppUpdater.check(this@LocalMixerActivity, manual = true) } })
             secBar.addView(PadButton(this, "‹", cyan, 18f).apply { contentDescription = "pagePrev"; layoutParams = LinearLayout.LayoutParams(if (land) 96 else 72, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { turnPage(-1) } })
             pageKey = PadButton(this, "1/1 ›", cyan, 12f).apply { contentDescription = "pageNext"; layoutParams = LinearLayout.LayoutParams(if (land) 150 else 120, if (land) 96 else 84); setOnClickListener { turnPage(1) } }.also { secBar.addView(it) }
         }
@@ -407,6 +414,17 @@ class LocalMixerActivity : FitActivity() {
             } }.show()
     }
     private var ytAskedAt = 0L
+    /** APPS AUDIO key: on = the consent prompt, then other apps' sound on the player strip the capture uses (the one already bound, else PLAYER C); off = stop at once */
+    private fun appsAudio() {
+        if (AppCapture.running) { AppCapture.stop(this); status.text = getString(R.string.lm_apps_stopped); render(); return }
+        val ch = (100 until 100 + DECKS).firstOrNull { FaderSources.bound(prefs(), it).kind == FaderSources.Kind.APP } ?: (100 + minOf(2, DECKS - 1))
+        when (FaderSources.gate(FaderSources.Kind.APP, true, false, android.os.Build.VERSION.SDK_INT, Features.isOn(this, "streaming"))) {
+            FaderSources.Gate.OFF -> status.text = getString(R.string.lm_src_off)
+            FaderSources.Gate.UNSUPPORTED -> status.text = getString(R.string.lm_capture_old)
+            else -> AlertDialog.Builder(this).setTitle(R.string.lm_src_apps).setMessage(R.string.lm_capture_notice_long)
+                .setPositiveButton(R.string.lm_capture_allow) { _, _ -> captureFor = ch; captureConsent.launch(AppCapture.consentIntent(this)) }.setNegativeButton(android.R.string.cancel, null).show()
+        }
+    }
     // ---- SPOTIFY (media player): now playing and transport through MediaSession / MediaController, sound through playback capture
     private var spPlayingSince = 0L
     private fun spotifyController(): android.media.session.MediaController? = if (!MediaHub.allowed(this)) null else MediaHub.controllers(this).firstOrNull { it.packageName == FaderSources.SPOTIFY_PKG }
@@ -694,7 +712,8 @@ class LocalMixerActivity : FitActivity() {
     }
     override fun onResume() { super.onResume(); val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     private var miniUrl: String? = null
-    override fun onDestroy() { fxDialog?.dismiss(); fxDialog = null; if (QuickMaster.listener === quickHook) QuickMaster.listener = null; stopTone(); closeMini(); deckVideo?.close(); stopRec(); decks.forEach { it.release() }; stopAudio(); runCatching { engine?.close() }; super.onDestroy() }
+    override fun onDestroy() { if (isFinishing && AppCapture.running) AppCapture.stop(this)   // APPS AUDIO never outlives the mixer
+        fxDialog?.dismiss(); fxDialog = null; if (QuickMaster.listener === quickHook) QuickMaster.listener = null; stopTone(); closeMini(); deckVideo?.close(); stopRec(); decks.forEach { it.release() }; stopAudio(); runCatching { engine?.close() }; super.onDestroy() }
 
     // ---- DECKS
     private fun loadDeck(d: Int, u: android.net.Uri, fresh: Boolean) {
