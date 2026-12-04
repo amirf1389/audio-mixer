@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
     std::vector<vst3::ClassInfo> cc; CHECK(vst3::inspect(argv[3], cc, err)); CHECK(cc.size() == 1 && cc[0].name == "AmF CINEMA PAN" && cc[0].subCategories == "Fx|Spatial");
     auto c = vst3::Plugin::load(argv[3], "", 48000, 256, err); CHECK(c); CHECK(c->inputChannels() == 2 && c->outputChannels() == 2 && c->latencySamples() == 0 && c->hasBypass());
     const auto cp = c->params(); CHECK(cp.size() == 12 && cp[0].title == "AZIMUTH" && cp[1].title == "ELEVATION" && cp[10].title == "RENDER"); CHECK(c->paramText(cp[0].id, 0.5) == "FRONT" && c->paramText(cp[10].id, 0.0) == "BINAURAL");
+    CHECK(c->paramText(cp[4].id, 0.5) == "90\u00b0");   // WIDTH: the degree sign comes through as one character (it was "90Â°")
     std::vector<float> l(256), r(256), ol(256), orr(256); const float* ci[2] = {l.data(), r.data()}; float* cout_[2] = {ol.data(), orr.data()}; double ph = 0;
     auto level = [&](double amp, double& er) { double el = 0; er = 0; for (int b = 0; b < 120; ++b) { for (int i = 0; i < 256; ++i) { l[i] = r[i] = static_cast<float>(amp * std::sin(ph)); ph += 2 * 3.14159265358979 * 2000 / 48000; } c->process(ci, cout_, 256); if (b >= 60) for (int i = 0; i < 256; ++i) { el += double(ol[i]) * ol[i]; er += double(orr[i]) * orr[i]; } } return el; };
     c->setParam(cp[0].id, 0.75); double er = 0; const double el = level(0.3, er); CHECK(er > 2 * el);   // 90 degrees to the right, 2 kHz: the right ear clearly louder

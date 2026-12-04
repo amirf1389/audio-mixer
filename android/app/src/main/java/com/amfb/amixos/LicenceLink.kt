@@ -11,10 +11,12 @@ import android.net.Uri
 object LicenceLink {
     const val KEY = "licenceServer"
     /** the public licence portal the console also uses by default (native/amixos/src/Update.h) */
-    const val DEFAULT_SERVER = "https://licence.amirfakhribadri.my"
+    /** 1.27.3.6: the ngrok .dev address, the same as the console uses while licence.amirfakhribadri.my waits for its DNS */
+    const val DEFAULT_SERVER = "https://nonimperialistically-sappy-susannah.ngrok-free.dev"
+    const val OLD_SERVER = "https://licence.amirfakhribadri.my"
     private val PLANS = setOf("basic", "pro", "studio", "master", "ultimate")
 
-    fun server(c: Context): String = Prefs.local(c).getString(KEY, DEFAULT_SERVER)?.takeIf { it.isNotBlank() } ?: DEFAULT_SERVER
+    fun server(c: Context): String = Prefs.local(c).getString(KEY, DEFAULT_SERVER)?.takeIf { it.isNotBlank() && it.trimEnd('/') != OLD_SERVER } ?: DEFAULT_SERVER
 
     /** the link, or null when [server] is not an https address (or http on this device) */
     fun url(server: String, machine: String?, edition: String?): String? {

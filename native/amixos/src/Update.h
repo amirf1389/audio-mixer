@@ -56,7 +56,18 @@ class Update : public QObject {
   QString lastCheck() const { return s_.value("update/lastCheck").toString(); }
   Q_PROPERTY(QString licenseServer READ licenseServer WRITE setLicenseServer NOTIFY changed)   // where a product key is traded for the full key (https)
   Q_PROPERTY(QString redeemState READ redeemState NOTIFY changed)                              // "" | asking | done | the reason it failed
-  QString licenseServer() const { return s_.value("licence/server", QStringLiteral("https://nonimperialistically-sappy-susannah.ngrok-free.dev")).toString(); }   /* 1.27.3.3: the vendor's public portal address, so a customer on any network reaches it; a typed address still wins. Was http://127.0.0.1:4000 (a portal on this computer). */   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
+  // The address as the requests need it: no trailing "/", and without a "/licence" (or "/license") ending. That ending is the
+  // customer page's own address, the one people copy from the browser; kept on, every request went to /licence/redeem,
+  // /licence/account/, /licence/licence/ ... which the server does not have (1.27.3.4).
+  static QString cleanLicenseServer(QString t) {
+    t = t.trimmed();
+    for (;;) {
+      while (t.endsWith('/')) t.chop(1);
+      if (t.endsWith(QLatin1String("/licence"), Qt::CaseInsensitive) || t.endsWith(QLatin1String("/license"), Qt::CaseInsensitive)) t.chop(8); else break;
+    }
+    return t;
+  }
+  QString licenseServer() const { return cleanLicenseServer(s_.value("licence/server", QStringLiteral("https://nonimperialistically-sappy-susannah.ngrok-free.dev")).toString()); }   /* 1.27.3.3: the vendor's public portal address, so a customer on any network reaches it; a typed address still wins. Was http://127.0.0.1:4000 (a portal on this computer). */   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
   QString redeemState() const { return redeem_; }
   QString source() const;
   Q_INVOKABLE void useSource(const QString& which);           // "public" or "local": the signature check is the same for both
@@ -68,6 +79,7 @@ class Update : public QObject {
   Q_INVOKABLE void activateOnline(const QString& text, const QString& machine);
   Q_INVOKABLE void startTrial(const QString& machine);       // a 30-day trial for this computer -> activated(token)
   Q_INVOKABLE void fetchRevocations();                       // GET <licence server>/revocations -> revocations(list)      // POST <licence server>/redeem; redeemed(key) when the server answers with a key
+  void readManifest(const QString& u, bool mayFallBack);            // check(): the public list, then once through ngrok if unreachable
   Q_INVOKABLE void check();                                         // GET the manifest, verify, compare
   Q_INVOKABLE bool applyManifest(const QString& envelopeText);      // the same without the network (a file, the smoke test); false = rejected, with the reason in message
   Q_INVOKABLE void download();                                      // this platform's file into the data folder, sha256 checked

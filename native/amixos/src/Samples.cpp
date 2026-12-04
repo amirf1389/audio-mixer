@@ -1,4 +1,5 @@
 #include "Samples.h"
+#include <QFile>
 
 #include "Engine.h"
 #include "arrange/decode.hpp"
@@ -86,6 +87,34 @@ bool Samples::setPad(int n, const QString& source, const QString& name, double g
 bool Samples::setPadFile(int n, const QString& pathOrUrl) {
   const QUrl u(pathOrUrl); const QString path = u.isLocalFile() ? u.toLocalFile() : pathOrUrl; const am::pads::Pad cur = bank_->at(n);
   return setPad(n, "file:" + QDir::fromNativeSeparators(path), QString(), cur.gainDb, cur.color);
+}
+QString Samples::recordFolder() const { return QFileInfo(QString::fromStdString(am::paths::file("pads.json"))).absolutePath() + "/pad-recordings"; }
+double Samples::recordSeconds() const { return recPad_ ? engine_->padRecordSeconds() : 0; }
+int Samples::recordedPads() const {
+  const QString pre = "file:" + QDir::fromNativeSeparators(recordFolder()) + "/"; int k = 0;
+  for (int n = 1; n <= am::pads::kPads; ++n) if (QString::fromStdString(bank_->at(n).source).startsWith(pre)) ++k;
+  return k;
+}
+bool Samples::recordPad(int n, int strip) {
+  if (n < 1 || n > am::pads::kPads) { msg_ = QStringLiteral("Pick a pad from 1 to %1.").arg(am::pads::kPads); emit changed(); return false; }
+  if (recPad_) { msg_ = QStringLiteral("Pad %1 is being recorded: stop it first.").arg(recPad_); emit changed(); return false; }
+  const QString pre = "file:" + QDir::fromNativeSeparators(recordFolder()) + "/";
+  if (!QString::fromStdString(bank_->at(n).source).startsWith(pre) && recordedPads() >= maxRecorded()) { msg_ = QStringLiteral("%1 pads hold recordings already, the most there can be. Record over one of them, or clear one.").arg(maxRecorded()); emit changed(); return false; }
+  QString err; if (!engine_->startPadRecording(strip, recordFolder(), err)) { msg_ = err; emit changed(); return false; }
+  recPad_ = n; msg_ = QStringLiteral("Recording pad %1 from %2 ... press STOP (it stops by itself at %3 s)").arg(n).arg(strip < 0 ? QStringLiteral("the master") : QStringLiteral("CH %1").arg(strip + 1)).arg(maxRecordSeconds());
+  if (!recTick_.isActive()) { recTick_.setInterval(100); connect(&recTick_, &QTimer::timeout, this, [this] { if (recPad_ && engine_->padRecordSeconds() >= maxRecordSeconds()) stopRecordPad(); else emit changed(); }, Qt::UniqueConnection); recTick_.start(); }
+  emit changed(); return true;
+}
+bool Samples::stopRecordPad() {
+  if (!recPad_) return false; const int n = recPad_; recPad_ = 0; recTick_.stop();
+  const QString old = QString::fromStdString(bank_->at(n).source), file = engine_->stopPadRecording();
+  if (file.isEmpty()) { msg_ = QStringLiteral("Nothing was recorded for pad %1.").arg(n); emit changed(); return false; }
+  const am::pads::Pad cur = bank_->at(n);
+  const bool ok = setPad(n, "file:" + QDir::fromNativeSeparators(file), QStringLiteral("REC %1").arg(n), cur.gainDb, cur.color);
+  // the take it replaces is ours: remove its file
+  const QString pre = "file:" + QDir::fromNativeSeparators(recordFolder()) + "/"; if (ok && old.startsWith(pre)) QFile::remove(old.mid(5));
+  msg_ = ok ? QStringLiteral("Pad %1 now plays your recording (%2 of %3 recorded pads).").arg(n).arg(recordedPads()).arg(maxRecorded()) : msg_;
+  emit changed(); emit padsChanged(); return ok;
 }
 bool Samples::resetPad(int n) { if (!bank_->resetPad(n)) return false; msg_ = QStringLiteral("Pad %1 back to %2").arg(n).arg(QString::fromStdString(bank_->at(n).name)); return saveBank(); }
 QStringList Samples::audioFilters() const {

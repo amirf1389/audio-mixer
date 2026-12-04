@@ -48,6 +48,11 @@ int main(int argc, char** argv) {
     { const auto n = noticeFor(true, "2.0", "2.0", "", "", 0, now); CHECK(!n.banner && !n.badge && !n.toast); }               // SKIP THIS VERSION: silence
     { const auto n = noticeFor(true, "2.1", "2.0", "2.0", "2.0", 0, now); CHECK(n.banner && n.badge && n.toast); }            // the next version is announced again
     { const auto n = noticeFor(true, "", "", "", "", 0, now); CHECK(!n.banner && !n.badge && !n.toast); } }
+  // 1.27.3.4: the ngrok address of the vendor's portal is one of the project's hosts, https only; the fallback list is on it
+  CHECK(hostAllowed("https://nonimperialistically-sappy-susannah.ngrok-free.dev/update.json"));
+  CHECK(!hostAllowed("http://nonimperialistically-sappy-susannah.ngrok-free.dev/update.json"));
+  CHECK(!hostAllowed("https://evil.ngrok-free.dev/update.json"));
+  CHECK(hostAllowed(fallbackManifestUrl()) && std::string(fallbackManifestUrl()) != publicManifestUrl() && sourceOf(fallbackManifestUrl()) == "custom");
   std::printf(fails ? "update_logic_test: %d FAILED\n" : "update_logic_test: ok\n", fails);
   return fails ? 1 : 0;
 }

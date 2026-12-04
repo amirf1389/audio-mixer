@@ -1346,6 +1346,21 @@ bool Engine::startRecording() {
   taps_.a.store(&recorder_); recMsg_ = QStringLiteral("Recording %1 file(s) into %2 · %3 thread(s) writing at low priority").arg(recorder_.files().size()).arg(recordFolder()).arg(recorder_.workers()); emit recordChanged(); return true;
 }
 void Engine::stopRecording() { if (!recorder_.recording()) return; taps_.a.store(nullptr); recorder_.stop(); recMsg_ = QStringLiteral("Recorded %1 s, %2 file(s)%3 in %4").arg(recorder_.seconds(), 0, 'f', 1).arg(recorder_.files().size()).arg(recorder_.dropped() ? QStringLiteral(" (%1 blocks DROPPED: disk too slow)").arg(recorder_.dropped()) : QString()).arg(recordFolder()); emit recordChanged(); }
+bool Engine::startPadRecording(int strip, const QString& folder, QString& err) {
+  if (!rt_) { err = QStringLiteral("Start the engine on CONNECTIONS first."); return false; }
+  if (padRec_.recording()) { err = QStringLiteral("A pad is being recorded already."); return false; }
+  if (strip < -1 || strip >= kStrips) { err = QStringLiteral("Pick the master or a channel to record."); return false; }
+  if (!liveOnly_.isEmpty() || am::streaming::isStreamingApp(appSourceName().toStdString())) { err = QStringLiteral("A streaming app in the mix is live only and is not recorded."); return false; }
+  QDir().mkpath(folder);
+  am::rec::Options o; o.folder = folder.toStdString(); o.session = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz").toStdString(); o.master = strip < 0; if (strip >= 0) o.strips.push_back(strip); o.format = 0; o.workers = 1;
+  std::string e; if (!padRec_.start(o, rt_->sampleRate(), e)) { err = QString::fromStdString(e); return false; }
+  taps_.d.store(&padRec_); return true;
+}
+QString Engine::stopPadRecording() {
+  if (!padRec_.recording()) return QString();
+  taps_.d.store(nullptr); padRec_.stop();
+  const auto f = padRec_.files(); return f.empty() || padRec_.seconds() < 0.05 ? QString() : QString::fromStdString(f.front());
+}
 void Engine::setArmed(int i, bool on) { if (i < 0 || i >= kStrips) return;
   if (on && !armed_.test(static_cast<std::size_t>(i)) && static_cast<int>(armed_.count()) >= am::rec::kMaxTracks) { recMsg_ = QStringLiteral("MULTITRACK: at most 100 channels can be armed at once."); emit recordChanged(); return; }
   armed_.set(static_cast<std::size_t>(i), on); stripsTouched(); emit recordChanged(); }

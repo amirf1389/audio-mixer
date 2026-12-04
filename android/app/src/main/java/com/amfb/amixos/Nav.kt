@@ -32,11 +32,11 @@ object Nav {
     fun tabs(standalone: Boolean): List<Tab> = if (standalone) listOf(Tab.MIXER, Tab.PLAY, Tab.TOOLS, Tab.DEVICES, Tab.SETTINGS) else listOf(Tab.HOME, Tab.MIXER, Tab.PLAY, Tab.TOOLS, Tab.SETTINGS)
     // DUAL MODE MIXER: one MIXER with two modes, THIS PHONE (the standalone mixer: the phone's own sound) and CONSOLE (the remote of the
     // Windows console). The MIXER tab opens the mode used last; the bar at the top of each switches to the other.
-    fun phoneMode(a: android.content.Context) = standalone(a) || Prefs.remote(a).getString("mixerMode", "console") == "phone"
+    fun phoneMode(a: android.content.Context) = standalone(a)   // 1.27.3.6: AmF X1 is the console remote only; the phone mixer is the AmF X1 Mixer app
     fun mixerTarget(a: Activity): Class<out Activity> = if (phoneMode(a)) LocalMixerActivity::class.java else RemoteActivity::class.java
     /** the two-mode bar for the top of a mixer screen; [phone] = this screen is the phone's own mixer */
     fun modeBar(a: Activity, phone: Boolean): View {
-        if (standalone(a)) return View(a).apply { visibility = View.GONE; contentDescription = "mixerMode" }
+        if (true) return View(a).apply { visibility = View.GONE; contentDescription = "mixerMode" }
         Prefs.remote(a).edit().putString("mixerMode", if (phone) "phone" else "console").apply()
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, 12); contentDescription = "mixerMode" }
         for ((isPhone, label) in listOf(true to a.getString(R.string.mode_phone), false to a.getString(R.string.mode_console))) {

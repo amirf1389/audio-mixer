@@ -111,7 +111,8 @@ object AppUpdater {
     fun check(a: Activity, manual: Boolean) {
         val url = manifestUrl(a); val pkg = a.packageName; val installed = installedCode(a); val skip = if (manual) 0 else skipped(a)
         Thread {
-            val env = if (urlAllowed(url, url)) runCatching { get(url, 4L * 1024 * 1024) }.getOrNull() else null
+            var env = if (urlAllowed(url, url)) runCatching { get(url, 4L * 1024 * 1024) }.getOrNull() else null
+            if (env == null && url == PresetPack.MANIFEST_URL) env = runCatching { get(PresetPack.FALLBACK_MANIFEST_URL, 4L * 1024 * 1024) }.getOrNull()   // the .dev address down: GitHub
             if (env != null) p(a).edit().putLong("updLast", System.currentTimeMillis()).apply()
             val d = if (env == null) Decision.Invalid("network") else decide(String(env, Charsets.UTF_8), pkg, installed, skip, url)
             a.runOnUiThread {
@@ -177,13 +178,13 @@ object AppUpdater {
     }.onFailure { toast(a, a.getString(R.string.upd_install_failed)) }
 
     private fun get(u: String, cap: Long): ByteArray? { val h = URL(u).openConnection() as HttpURLConnection
-        return try { h.connectTimeout = 8000; h.readTimeout = 15000; h.instanceFollowRedirects = true
+        return try { h.setRequestProperty("ngrok-skip-browser-warning", "1"); h.connectTimeout = 8000; h.readTimeout = 15000; h.instanceFollowRedirects = true
             if (h.responseCode != 200) null else h.inputStream.use { it.readBytes() }.takeIf { it.size < cap } } finally { h.disconnect() } }
 
     private fun fetchTo(u: String, f: File, cap: Long, progress: (Long, Long) -> Unit) {
         val h = URL(u).openConnection() as HttpURLConnection
         try {
-            h.connectTimeout = 10000; h.readTimeout = 30000; h.instanceFollowRedirects = true   // HttpURLConnection never follows https -> http
+            h.setRequestProperty("ngrok-skip-browser-warning", "1"); h.connectTimeout = 10000; h.readTimeout = 30000; h.instanceFollowRedirects = true   // HttpURLConnection never follows https -> http
             if (h.responseCode != 200) error("http " + h.responseCode)
             val total = h.contentLengthLong; var n = 0L; val buf = ByteArray(64 * 1024)
             h.inputStream.use { inp -> f.outputStream().use { out -> while (true) { val r = inp.read(buf); if (r < 0) break; n += r; if (n > cap) error("too big"); out.write(buf, 0, r); progress(n, total) } } }

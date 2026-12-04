@@ -149,8 +149,11 @@ class LocalMixerActivity : FitActivity() {
     private fun maxAcross() = if (compact) 10 else 8
     /** 1.27.2: a phone upright shows TWO channels per view (wide strips, tall faders; swipe a page for the next two); a tablet and a phone on its side show more */
     private fun portraitBase() = MixerFit.portraitAcross(resources.displayMetrics.widthPixels, resources.displayMetrics.density, baseAcross(false))
-    private fun across(land: Boolean) = (if (land) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, land, baseAcross(land)) + prefs().getInt("stripZoom", 0)
+    /** AmF X1 MIXER app: TWO faders on screen (swipe for the next two), so the video player has the rest of the screen */
+    private fun across(land: Boolean) = if (Nav.standalone(this)) 2 else (if (land) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, land, baseAcross(land)) + prefs().getInt("stripZoom", 0)
         else portraitBase() + prefs().getInt("stripZoom", 0)).coerceIn(MixerFit.MIN_ACROSS, if (land) 12 else maxAcross())
+    /** the video's share of the screen in the AmF X1 MIXER app: half the width on its side, up to 42 % of the height upright */
+    private fun videoW() = (resources.displayMetrics.widthPixels * 0.5).toInt()
     private fun stripZoom(d: Int) { val l = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val now = across(l); val next = (now + d).coerceIn(MixerFit.MIN_ACROSS, maxAcross()); if (next == now) return
         prefs().edit().putInt("stripZoom", next - (if (l) MixerFit.across(resources.displayMetrics.widthPixels, resources.displayMetrics.density, true, baseAcross(true)) else portraitBase())).apply(); render() }
@@ -290,7 +293,7 @@ class LocalMixerActivity : FitActivity() {
             for (d in 2 * r..2 * r + 1) deckRow.addView(deckCard(d).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(if (d % 2 == 0) 0 else 6, 0, if (d % 2 == 0) 6 else 0, 0) } })
             deckBox.addView(deckRow) }
         // the channels side by side, four across in portrait, six in landscape (swipe for the rest), the master fixed on the right: every fader stays finger-wide
-        val chans = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "localChannels" }; val w = stripWidth(resources.displayMetrics.widthPixels - (if (compact && land) 88 else 0), across(land))   // on its side the master is 88 px wider (its two keys stand side by side)
+        val chans = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "localChannels" }; val w = stripWidth(resources.displayMetrics.widthPixels - (if (compact && land) 88 else 0) - (if (Nav.standalone(this) && land && miniOn()) videoW() + 8 else 0), across(land))   // on its side the master is 88 px wider (its two keys stand side by side)
         fun fixed(v: View) = v.apply { layoutParams = LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(4, 0, 4, 0) } }
         for (s in 0 until INPUTS) chans.addView(fixed(stripView(s)))   // CH 1 .. CH 6, then the decks: ten channels
         if (Nav.standalone(this) && Nav.Tab.PLAY in Nav.tabs(true)) chans.addView(fixed(playersStripView()))   // beside the inputs: on screen without a swipe
@@ -308,7 +311,7 @@ class LocalMixerActivity : FitActivity() {
             val idx = body.indexOfChild(desk); body.removeView(desk)
             val fadersView = LinearLayout(this).apply { orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; tag = "secFaders"; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }
             desk.tag = "desk"; miniPane = android.widget.FrameLayout(this).apply { tag = "miniPlayer"; setBackgroundColor(Color.BLACK); visibility = View.GONE
-                layoutParams = if (land) LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.36).toInt(), LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(0, 0, 8, 0) }
+                layoutParams = if (land) LinearLayout.LayoutParams(videoW(), LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(0, 0, 8, 0) }
                     else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, miniHeight()).apply { setMargins(0, 0, 0, 8) } }
             fadersView.addView(miniPane); desk.layoutParams = if (land) LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             fadersView.addView(desk); body.addView(fadersView, idx); faderSection = fadersView
@@ -764,7 +767,8 @@ class LocalMixerActivity : FitActivity() {
     }
     private var miniPane: android.widget.FrameLayout? = null; private var miniWeb: android.webkit.WebView? = null; private var faderSection: View? = null
     /** the mini player's height upright: 16:9 of the width, never more than a quarter of the screen (the faders keep the rest) */
-    private fun miniHeight() = minOf(resources.displayMetrics.widthPixels * 9 / 16, resources.displayMetrics.heightPixels / 4)
+    private fun miniHeight() = minOf(resources.displayMetrics.widthPixels * 9 / 16 + 120, (resources.displayMetrics.heightPixels * 0.42).toInt())
+    private fun miniOn() = prefs().getBoolean("miniPlayer", true) && StreamPlayerActivity.lastEmbed(this) != null
     /** shows or hides the mini player above the faders: on when switched on and the PLAYERS tab has a link */
     private fun showMini() {
         val pane = miniPane ?: return; val e = StreamPlayerActivity.lastEmbed(this)

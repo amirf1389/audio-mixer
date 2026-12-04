@@ -16,6 +16,7 @@ Item {
     property string family: samples.sfxFamilies.length ? samples.sfxFamilies[0] : ""
     property int pickedSfx: 0               // an effect chosen in EFFECTS, ready to put on the selected pad
     property string cat: "ALL"
+    property int recSrc: -1                 // RECORD PAD source: -1 = the master, 0.. = a channel
     readonly property var all: samples.list
     readonly property var colors: [Theme.amber, Theme.cyan, Theme.emerald, "#a78bfa", "#f472b6", "#fb7185", "#38bdf8", Theme.muted]
     readonly property var padColors: ({ "Drums": Theme.amber, "Percussion": "#fb7185", "Bass": Theme.emerald, "Lead": Theme.cyan, "Pad": "#a78bfa", "Keys": "#f472b6", "FX": "#38bdf8", "Test": Theme.muted })
@@ -48,6 +49,21 @@ Item {
                 Item { Layout.fillWidth: true }
                 Text { text: samples.voices + page.t(" playing · peak ") + (samples.peakDb > -100 ? samples.peakDb.toFixed(1) : "−∞") + page.t(" dBFS"); color: samples.voices > 0 ? Theme.emerald : Theme.dim; font.family: Theme.mono; font.pixelSize: 8 }
                 Text { text: samples.message; color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; elide: Text.ElideRight; Layout.maximumWidth: 320 } } }
+        // RECORD PAD: record the master or a channel onto the selected pad as a sound effect (up to 100 recorded pads, 30 s each)
+        Rectangle { objectName: "recordPadBar"; visible: page.view === "PADS"; Layout.fillWidth: true; implicitHeight: 34; radius: 8; color: Theme.card; border.color: samples.recordingPad ? "#ff4a3a" : Theme.line
+            RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 6
+                Text { text: page.t("RECORD PAD"); color: "#ff6a5a"; font.family: Theme.mono; font.pixelSize: 9; font.bold: true; font.letterSpacing: 2 }
+                Text { text: page.t("PAD ") + page.sel; color: Theme.text; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
+                Text { text: page.t("FROM"); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 }
+                Chip { objectName: "recSrcMaster"; label: page.t("MASTER"); on: page.recSrc < 0; onClicked: page.recSrc = -1 }
+                Chip { label: "−"; onClicked: page.recSrc = Math.max(0, page.recSrc - 1) }
+                Chip { objectName: "recSrcCh"; label: page.t("CH ") + (page.recSrc < 0 ? "1" : String(page.recSrc + 1)); on: page.recSrc >= 0; onClicked: if (page.recSrc < 0) page.recSrc = 0 }
+                Chip { label: "+"; onClicked: page.recSrc = Math.min(199, Math.max(0, page.recSrc + 1)) }
+                Btn { objectName: "recordPadKey"; label: samples.recordingPad ? "■ STOP" : "● REC"; on: samples.recordingPad > 0; onColor: "#ff4a3a"
+                    onClicked: samples.recordingPad ? samples.stopRecordPad() : samples.recordPad(page.sel, page.recSrc) }
+                Text { visible: samples.recordingPad > 0; text: samples.recordSeconds.toFixed(1) + " / " + samples.maxRecordSeconds + " s"; color: "#ff6a5a"; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
+                Item { Layout.fillWidth: true }
+                Text { text: samples.recordedPads + " / " + samples.maxRecorded + page.t(" recorded pads"); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 } } }
         // SUB BAR: banks / families / categories
         Rectangle { Layout.fillWidth: true; implicitHeight: 30; radius: 8; color: Theme.card; border.color: Theme.line
             Flickable { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; contentWidth: subRow.implicitWidth; clip: true; flickableDirection: Flickable.HorizontalFlick

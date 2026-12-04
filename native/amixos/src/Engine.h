@@ -364,6 +364,11 @@ class Engine : public QObject {
   QString recordMessage() const { return recMsg_; }
   Q_INVOKABLE bool startRecording();
   Q_INVOKABLE void stopRecording();
+  // RECORD PAD (SAMPLES page): a short take of the master (strip -1) or one channel into folder, as 24-bit WAV, beside a running
+  // master or multitrack recording; stopPadRecording() returns the file ("" when nothing was taken)
+  bool startPadRecording(int strip, const QString& folder, QString& err);
+  QString stopPadRecording();
+  bool padRecording() const { return padRec_.recording(); } double padRecordSeconds() const { return padRec_.seconds(); }
   Q_INVOKABLE void setArmed(int strip, bool on);
   Q_INVOKABLE bool armed(int strip) const { return strip >= 0 && strip < kStrips && armed_.test(static_cast<std::size_t>(strip)); }
   Q_INVOKABLE int armedCount() const { return static_cast<int>(armed_.count()); }
@@ -956,7 +961,7 @@ class Engine : public QObject {
   static const EqPresetUi* factoryEqPreset(int slot); EqPresetUi userEq_[10]; void loadUserEq(); void storeUserEq() const;
   bool nullTone_ = false; void nullInputFor(am::DeviceConfig& cfg) const; void secureInputFor(am::DeviceConfig& cfg);
   QString autoStatus_ = "off"; class QFileSystemWatcher* keyWatch_ = nullptr; QTimer keyScan_;
-  QString lastRoute_; am::Runtime::ExtraSource* extra_ = nullptr; am::rec::Recorder recorder_; std::bitset<kStrips> armed_; QString recMsg_; double clipDb_ = -0.1; int peakHoldMs_ = 1400;
+  QString lastRoute_; am::Runtime::ExtraSource* extra_ = nullptr; am::rec::Recorder recorder_; am::rec::Recorder padRec_; std::bitset<kStrips> armed_; QString recMsg_; double clipDb_ = -0.1; int peakHoldMs_ = 1400;
   struct MonitorUi { int source = 0; double db = 0; bool dim = false, mono = false, mute = false, sync = false; bool dual = false; int sourceB = 1; double blend = 0.5; int listen = 0; } mon_; double monOff_ = 0;   // SYNC is off by default; monOff_ = monitor - master as last set by hand
   am::measure::MonitorEqMode monEq_; int monEqTick_ = 0; void pushMonitorEq();   // the control room's EQ (AI EQ AUTO under DUAL LISTEN)   // sync: the monitor fader moves with the master fader (and back)
   int vuRef_ = -18; double vu_[kStrips] = {}; double vuMaster_ = 0;                     // VU ballistics (300 ms to 99 %), run on the UI timer

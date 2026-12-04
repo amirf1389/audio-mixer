@@ -33,6 +33,11 @@ class Samples : public QObject {
   Q_PROPERTY(int padsVersion READ padsVersion NOTIFY padsChanged)        // goes up when any pad changes (here or on a phone)
   Q_PROPERTY(int padCount READ padCount CONSTANT)                       // 1000
   Q_PROPERTY(double keptMb READ keptMb NOTIFY changed)                  // sounds held in memory
+  Q_PROPERTY(int recordingPad READ recordingPad NOTIFY changed)          // RECORD PAD: the pad being recorded now (0 = none)
+  Q_PROPERTY(double recordSeconds READ recordSeconds NOTIFY changed)
+  Q_PROPERTY(int recordedPads READ recordedPads NOTIFY padsChanged)       // pads that play a recording made here (at most kMaxRecorded)
+  Q_PROPERTY(int maxRecorded READ maxRecorded CONSTANT)
+  Q_PROPERTY(int maxRecordSeconds READ maxRecordSeconds CONSTANT)
  public:
   explicit Samples(Engine* engine, QObject* parent = nullptr);
   ~Samples() override;
@@ -47,6 +52,12 @@ class Samples : public QObject {
   Q_INVOKABLE bool playPad(int n);                                      // a custom pad, 1..1000
   Q_INVOKABLE bool playSfx(int id);                                     // a sound effect from the list, 1..1000 (to try it)
   Q_INVOKABLE void stopAll();
+  // RECORD PAD: records the master (strip -1) or a channel and puts the take on pad n as a sound effect. Up to 100 recorded pads,
+  // 30 s each (it stops by itself). Recording a pad again replaces its take. The takes are WAV files in <data>/pad-recordings.
+  Q_INVOKABLE bool recordPad(int n, int strip);
+  Q_INVOKABLE bool stopRecordPad();
+  int recordingPad() const { return recPad_; } double recordSeconds() const; int recordedPads() const; int maxRecorded() const { return 100; } int maxRecordSeconds() const { return 30; }
+  QString recordFolder() const;
   Q_INVOKABLE QVariantList pads(int from, int to) const;               // [{n, source, name, gainDb, color, custom, kind}] (kind: sample / sfx / file / empty)
   Q_INVOKABLE QVariantMap pad(int n) const;
   Q_INVOKABLE QVariantList sfx(const QString& family) const;           // [{id, name, family, seconds}] of one family ("" = all 1000)
@@ -61,5 +72,6 @@ class Samples : public QObject {
   void padsChanged();
  private:
   bool saveBank(); bool playSource(const std::string& source, int padN, double padGainDb);
+  int recPad_ = 0; QTimer recTick_;
   Engine* engine_; am::pads::Player player_; std::unique_ptr<am::pads::Bank> bank_; QSettings s_; int last_ = 0, lastPad_ = 0; QString msg_; QTimer poll_; int watch_ = 0;
 };

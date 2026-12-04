@@ -11,6 +11,7 @@
         <domain includeSubdomains="true">github.com</domain>
         <domain includeSubdomains="true">githubusercontent.com</domain>
         <domain includeSubdomains="true">amirfakhribadri.my</domain>
+        <domain includeSubdomains="true">ngrok-free.dev</domain>
         <domain includeSubdomains="true">youtube-nocookie.com</domain>
         <domain includeSubdomains="true">deezer.com</domain>
         <domain includeSubdomains="true">spotify.com</domain>
