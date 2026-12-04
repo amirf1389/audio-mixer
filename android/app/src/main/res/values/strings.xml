@@ -251,6 +251,10 @@
     <string name="st_search_page_note">Type the address of the search page you use, ending where the words go (for example https://…/search?q=). Kept on this phone.</string>
     <string name="st_stopped">AUDIO STOPPED · press START</string>
     <string name="lm_source">SOURCE</string>
+    <string name="lm_apps_key">APPS AUDIO</string>
+    <string name="lm_apps_stop">STOP APPS</string>
+    <string name="lm_apps_stopped">Other apps\' audio stopped.</string>
+    <string name="lm_update_key">UPDATE</string>
     <string name="lm_src_apps">OTHER APPS\' AUDIO</string>
     <string name="lm_src_off">That source is switched off in SETTINGS &gt; FEATURES.</string>
     <string name="lm_src_need_mic">Allow the microphone first: Android needs it for inputs and for other apps\' audio.</string>
