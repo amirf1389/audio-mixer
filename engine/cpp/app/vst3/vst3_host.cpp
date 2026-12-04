@@ -34,7 +34,11 @@ bool sameIid(const TUID a, const TUID b) { return std::memcmp(a, b, 16) == 0; }
 std::string hexOf(const TUID id) { static const char* h = "0123456789ABCDEF"; std::string s; for (int i = 0; i < 16; ++i) { const unsigned char c = static_cast<unsigned char>(id[i]); s += h[c >> 4]; s += h[c & 15]; } return s; }
 bool hexTo(const std::string& s, TUID out) { if (s.size() != 32) return false; for (int i = 0; i < 16; ++i) { unsigned v = 0; for (int k = 0; k < 2; ++k) { const char c = s[static_cast<std::size_t>(2 * i + k)]; v <<= 4; if (c >= '0' && c <= '9') v |= static_cast<unsigned>(c - '0'); else if (c >= 'a' && c <= 'f') v |= static_cast<unsigned>(c - 'a' + 10); else if (c >= 'A' && c <= 'F') v |= static_cast<unsigned>(c - 'A' + 10); else return false; } out[i] = static_cast<char>(v); } return true; }
 std::string utf16(const TChar* s) { std::string o; for (int i = 0; i < 128 && s[i]; ++i) { const unsigned c = static_cast<unsigned>(s[i]) & 0xffff; if (c < 0x80) o += static_cast<char>(c); else if (c < 0x800) { o += static_cast<char>(0xC0 | (c >> 6)); o += static_cast<char>(0x80 | (c & 0x3F)); } else { o += static_cast<char>(0xE0 | (c >> 12)); o += static_cast<char>(0x80 | ((c >> 6) & 0x3F)); o += static_cast<char>(0x80 | (c & 0x3F)); } } return o; }
-void toUtf16(const char* s, String128 out) { int n = 0; while (*s && n < 127) out[n++] = static_cast<TChar>(static_cast<unsigned char>(*s++)); out[n] = 0; }
+void toUtf16(const char* s, String128 out) { int n = 0; const unsigned char* p = reinterpret_cast<const unsigned char*>(s); const unsigned char* e = p + std::strlen(s);   // UTF-8 in, UTF-16 out ("°" stayed "Â°" when each byte became a character)
+  while (p < e && n < 127) { unsigned c = *p++; int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0; if (more) c &= (0x3F >> more);
+    for (int k = 0; k < more && p < e && (*p & 0xC0) == 0x80; ++k) c = (c << 6) | (*p++ & 0x3F);
+    if (c > 0xFFFF) { if (n >= 126) break; c -= 0x10000; out[n++] = static_cast<TChar>(0xD800 + (c >> 10)); out[n++] = static_cast<TChar>(0xDC00 + (c & 0x3FF)); } else out[n++] = static_cast<TChar>(c); }
+  out[n] = 0; }
 bool exists(const std::string& p) {
 #ifdef _WIN32
   return GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES;

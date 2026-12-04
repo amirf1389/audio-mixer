@@ -1284,6 +1284,18 @@ int main(int argc, char* argv[]) {
         const bool back = before["custom"].toBool() ? samples.setPad(777, before["source"].toString(), before["name"].toString(), before["gainDb"].toDouble(), before["color"].toInt()) : samples.resetPad(777);
         std::fprintf(stderr, "amixos --smoke: 1000 PADS + 1000 EFFECTS: pad and effect heard %.1f dBFS, pad changed %d, bad sources refused %d, put back %d\n", pk, set, refused, back);
         if (pk < -40 || !set || !refused || !back) return 126; }
+      // RECORD PAD: the master playing a sample is recorded onto pad 990, the pad plays the take, a second take replaces the first file
+      { const QVariantMap before = samples.pad(990); samples.play(3);
+        const bool started = samples.recordPad(990, -1) && samples.recordingPad() == 990 && !samples.recordPad(991, -1); waitMs(400);
+        const bool stopped = samples.stopRecordPad(); const QString src = samples.pad(990)["source"].toString(); const QString f1 = src.mid(5);
+        const bool onPad = src.startsWith("file:") && src.contains("/pad-recordings/") && QFileInfo::exists(f1) && QFileInfo(f1).size() > 1000 && samples.recordedPads() >= 1;
+        samples.stopAll(); waitMs(150); const bool plays = samples.playPad(990); waitMs(250); const double pk = engine.telemetry()["masterPeakDb"].toDouble(); samples.stopAll();
+        samples.recordPad(990, 0); waitMs(200); samples.stopRecordPad(); const bool replaced = !QFileInfo::exists(f1) && samples.pad(990)["source"].toString() != src;
+        const bool badPad = !samples.recordPad(0, -1) && !samples.recordPad(1001, -1);
+        const QString f2 = samples.pad(990)["source"].toString().mid(5);
+        const bool back = before["custom"].toBool() ? samples.setPad(990, before["source"].toString(), before["name"].toString(), before["gainDb"].toDouble(), before["color"].toInt()) : samples.resetPad(990); QFile::remove(f2);
+        std::fprintf(stderr, "amixos --smoke: RECORD PAD: started %d, stopped %d, on the pad %d, plays %d (%.1f dBFS), replaced %d, bad pads refused %d, put back %d\n", started, stopped, onPad, plays, pk, replaced, badPad, back);
+        if (!started || !stopped || !onPad || !plays || pk < -60 || !replaced || !badPad || !back) return 8301; }
       const QString sdir = QDir::tempPath() + "/amixos-smoke-samples"; QDir(sdir).removeRecursively(); std::string serr; if (!am::samples::writeAll(sdir.toStdString(), 48000, serr) || QDir(sdir).entryList({"*.wav"}, QDir::Files).size() != 100) { std::fprintf(stderr, "amixos --smoke: sample export: %s\n", serr.c_str()); return 123; } QDir(sdir).removeRecursively();
       if (engine.fxPresets().size() != 618 || !engine.applyFxPreset(8, 301) || engine.busFx(8)["kind"].toString() != "pingpong" || engine.busFx(8)["params"].toList().size() != 6 || !engine.applyFxPreset(8, 1) || engine.busFx(8)["kind"].toString() != "reverb" || engine.busFxPreset(8) != 1) { std::fprintf(stderr, "amixos --smoke: fx presets\n"); return 124; }
       if (!engine.applyFxPreset(9, 120) || engine.busFx(9)["kind"].toString() != "delay" || engine.applyFxPreset(9, 999)) { std::fprintf(stderr, "amixos --smoke: fx preset kinds\n"); return 125; } engine.setBusFx(8, ""); engine.setBusFx(9, "");
@@ -1673,6 +1685,14 @@ int main(int argc, char* argv[]) {
         update.setLicenseServer(""); update.redeemProductKey("AAAAA-BBBBB-CCCCC-DDDDD-EEEEE"); if (update.redeemState().isEmpty() || update.redeemState() == "asking") return 209;
         update.setLicenseServer("https://licence.example.org/"); if (update.licenseServer() != "https://licence.example.org") return 210;
         update.redeemProductKey("TOO-SHORT"); if (update.redeemState() == "asking") return 211;
+        // 1.27.3.4: an address typed or saved with the customer page's "/licence" ending is used without it
+        { update.setLicenseServer("https://licence.example.org/licence/"); const bool a = update.licenseServer() == "https://licence.example.org";
+          update.setLicenseServer("https://licence.example.org/License"); const bool b = update.licenseServer() == "https://licence.example.org";
+          QSettings().setValue("licence/server", "https://licence.example.org/licence//"); const bool c = update.licenseServer() == "https://licence.example.org"
+              && update.manageLicenceUrl("A1B2-C3D4-E5F6-0718-293A", "pro") == "https://licence.example.org/licence/?machine=A1B2-C3D4-E5F6-0718-293A&edition=pro";
+          update.setLicenseServer("https://licence.example.org/licences"); const bool d = update.licenseServer() == "https://licence.example.org/licences";
+          if (!a || !b || !c || !d) { std::fprintf(stderr, "amixos --smoke: licence server address clean-up (typed %d, capital %d, saved %d, other path kept %d)\n", a, b, c, d); return 8291; }
+          update.setLicenseServer("https://licence.example.org/"); }
         // MANAGE LICENCE ONLINE (LICENSE page): the licence site with this computer's machine code and plan; nothing else gets into the link
         if (update.manageLicenceUrl(" a1b2-c3d4-e5f6-0718-293a ", "PRO") != "https://licence.example.org/licence/?machine=A1B2-C3D4-E5F6-0718-293A&edition=pro"
             || update.manageLicenceUrl("A1B2<x>&y=1#C3D4", "pro&admin=1") != "https://licence.example.org/licence/?machine=A1B2XY1C3D4") { std::fprintf(stderr, "amixos --smoke: MANAGE LICENCE ONLINE link %s\n", qPrintable(update.manageLicenceUrl("A1B2<x>&y=1#C3D4", "pro&admin=1"))); return 827; }

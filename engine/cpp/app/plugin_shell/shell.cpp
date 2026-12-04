@@ -1,7 +1,8 @@
 // THE AMFB PLUG-IN SHELL: one VST3 binary that becomes whatever design sits in its bundle (Contents/Resources/design.json): a chain of
 // AMFB effect blocks with the design's fixed settings, and the design's exposed knobs as automatable parameters, plus BYPASS. Without a
 // design (the shell as shipped) it is "AMFB Plugin Shell", a clean pass-through. Written against the VST3 interfaces only (as the host's
-// test plug-in): one class is component, processor and controller; the DAW shows its generic parameter editor.
+// test plug-in): one class is component, processor and controller. On Windows it has its own window (shell_editor.hpp); elsewhere the DAW
+// shows its generic parameter editor.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -31,13 +32,18 @@
 #else
 #include <dlfcn.h>
 #endif
+#include "plugin_shell/shell_editor.hpp"   // its own window on Windows (PLUG-IN WINDOW in AmF X1, the plug-in window in a DAW)
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace {
 bool same(const TUID a, const TUID b) { return std::memcmp(a, b, 16) == 0; }
-void str16(const std::string& s, String128 out) { int n = 0; for (unsigned char c : s) { if (n >= 127) break; out[n++] = static_cast<TChar>(c); } out[n] = 0; }   // ASCII names (the builder keeps them so)
+void str16(const std::string& s, String128 out) { int n = 0; const unsigned char* p = reinterpret_cast<const unsigned char*>(s.data()); const unsigned char* e = p + s.size();   // UTF-8 in, UTF-16 out ("°" stayed "Â°" when each byte became a character)
+  while (p < e && n < 127) { unsigned c = *p++; int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0; if (more) c &= (0x3F >> more);
+    for (int k = 0; k < more && p < e && (*p & 0xC0) == 0x80; ++k) c = (c << 6) | (*p++ & 0x3F);
+    if (c > 0xFFFF) { if (n >= 126) break; c -= 0x10000; out[n++] = static_cast<TChar>(0xD800 + (c >> 10)); out[n++] = static_cast<TChar>(0xDC00 + (c & 0x3FF)); } else out[n++] = static_cast<TChar>(c); }
+  out[n] = 0; }
 constexpr ParamID kBypassId = 1000;
 
 // where this binary sits: <bundle>/Contents/<arch>/<name>.<ext>  ->  <bundle>/Contents/Resources/design.json
@@ -71,7 +77,7 @@ void uidOf(const am::shell::Design& d, TUID out) { for (int i = 0; i < 16; ++i) 
 class Shell : public IComponent, public IAudioProcessor, public IEditController {
  public:
   Shell() : d_(design()) { nv_ = d_.params.size(); values_.reset(new std::atomic<double>[nv_ ? nv_ : 1]); for (std::size_t i = 0; i < d_.params.size(); ++i) values_[i] = d_.params[i].def; build(48000); }
-  virtual ~Shell() = default;
+  virtual ~Shell() { if (handler_) handler_->release(); }
   tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override {
     if (same(iid, FUnknown_iid) || same(iid, IPluginBase_iid) || same(iid, IComponent_iid)) { addRef(); *obj = static_cast<IComponent*>(this); return kResultOk; }
     if (same(iid, IAudioProcessor_iid)) { addRef(); *obj = static_cast<IAudioProcessor*>(this); return kResultOk; }
@@ -146,8 +152,12 @@ class Shell : public IComponent, public IAudioProcessor, public IEditController 
     if (id == kBypassId) { bypass_ = v >= 0.5; if (latency_) for (auto& e : fx_) e->setBypass(bypass_); return kResultOk; } if (id >= nv_) return kResultFalse;
     values_[id] = std::clamp(v, 0.0, 1.0); push(static_cast<int>(id)); return kResultOk;
   }
-  tresult PLUGIN_API setComponentHandler(IComponentHandler*) override { return kResultOk; }
-  IPlugView* PLUGIN_API createView(FIDString) override { return nullptr; }   // the DAW's own parameter editor shows the knobs
+  tresult PLUGIN_API setComponentHandler(IComponentHandler* h) override { if (h) h->addRef(); if (handler_) handler_->release(); handler_ = h; return kResultOk; }
+#ifdef _WIN32
+  IPlugView* PLUGIN_API createView(FIDString name) override { if (name && std::strcmp(name, "editor") != 0) return nullptr; return new amshell::Editor(this, &handler_, kBypassId); }   // its own window
+#else
+  IPlugView* PLUGIN_API createView(FIDString) override { return nullptr; }   // elsewhere the host's own parameter editor shows the knobs
+#endif
  private:
   void build(double fs) {   // the chain at this rate, the fixed settings, then the exposed knobs
     fx_.clear(); latency_ = 0;
@@ -157,7 +167,7 @@ class Shell : public IComponent, public IAudioProcessor, public IEditController 
   }
   void push(int i) { const auto& pa = d_.params[static_cast<std::size_t>(i)]; if (pa.block < static_cast<int>(fx_.size())) fx_[static_cast<std::size_t>(pa.block)]->set(pa.id, values_[static_cast<std::size_t>(i)].load()); }   // Effect::set is lock-free
   const am::shell::Design& d_; std::vector<std::unique_ptr<am::fx::Effect>> fx_; std::unique_ptr<std::atomic<double>[]> values_; std::size_t nv_ = 0;   // atomics: the DAW sets them from its threads, the audio thread reads
-  std::vector<float> scratch_; std::atomic<uint32> refs_{1}; std::atomic<bool> bypass_{false}; int channels_ = 2; uint32 latency_ = 0;
+  std::vector<float> scratch_; std::atomic<uint32> refs_{1}; std::atomic<bool> bypass_{false}; int channels_ = 2; uint32 latency_ = 0; IComponentHandler* handler_ = nullptr;
 };
 
 class Factory : public IPluginFactory2 {

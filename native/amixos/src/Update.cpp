@@ -69,7 +69,7 @@ bool Update::setServerLink(const QString& link) {
   s_.setValue("update/url", u.toString()); s_.sync(); emit changed(); return true;
 }
 void Update::setLicenseServer(const QString& link) {
-  QString t = link.trimmed(); while (t.endsWith('/')) t.chop(1); const QUrl u(t);
+  QString t = cleanLicenseServer(link); const QUrl u(t);
   const bool local = u.scheme() == "http" && (u.host() == "127.0.0.1" || u.host() == "localhost");   // a server on this computer (the vendor's own desk)
   if (!t.isEmpty() && !(u.scheme() == "https" || local)) { redeem_ = QStringLiteral("The licence server must be an https address."); emit changed(); return; }
   s_.setValue("licence/server", t); s_.sync(); if (redeem_ != "asking") redeem_.clear(); emit changed();
@@ -201,9 +201,24 @@ void Update::check() {
   if (packaged()) { set("upToDate", "installed from the Microsoft Store: updates come through the Store"); return; }
   const QString u = url(); if (!sourceAllowed(u)) { set("error", "the manifest URL is not on one of the project's hosts"); return; }
   set("checking", "reading " + u);
-  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(15000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console");
+  readManifest(u, u == QLatin1String(am::upd::publicManifestUrl()));
+}
+// Reads the list at u. The public address falls back once to the same list through ngrok when it cannot be reached (a name that
+// does not resolve yet, a refused or timed-out connection); any other answer (a bad signature, a 404) is reported as it is.
+void Update::readManifest(const QString& u, bool mayFallBack) {
+  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(15000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setRawHeader("ngrok-skip-browser-warning", "1");
   QNetworkReply* r = net_.get(req);
-  connect(r, &QNetworkReply::finished, this, [this, r] { r->deleteLater(); if (r->error() != QNetworkReply::NoError) { set("error", "cannot read the manifest: " + r->errorString()); return; } applyManifest(QString::fromUtf8(r->readAll())); });
+  connect(r, &QNetworkReply::finished, this, [this, r, u, mayFallBack] {
+    r->deleteLater();
+    const auto e = r->error();
+    if (e != QNetworkReply::NoError) {
+      const bool unreachable = e == QNetworkReply::HostNotFoundError || e == QNetworkReply::ConnectionRefusedError || e == QNetworkReply::TimeoutError
+                            || e == QNetworkReply::OperationCanceledError || e == QNetworkReply::RemoteHostClosedError || e == QNetworkReply::SslHandshakeFailedError;
+      if (mayFallBack && unreachable) { const QString f = QString::fromLatin1(am::upd::fallbackManifestUrl()); set("checking", "reading " + f + " (" + QUrl(u).host() + " cannot be reached)"); readManifest(f, false); return; }
+      set("error", "cannot read the manifest: " + r->errorString()); return;
+    }
+    applyManifest(QString::fromUtf8(r->readAll()));
+  });
 }
 void Update::download() {
   if (packaged()) { set("upToDate", "installed from the Microsoft Store: updates come through the Store"); return; }
@@ -211,7 +226,7 @@ void Update::download() {
   const QString u = file_["url"].toString(); if (!am::upd::hostAllowed(u.toStdString()) && !(am::upd::localManifest(u.toStdString()) && am::upd::localManifest(url().toStdString()))) { set("error", "the download URL is not on one of the project's hosts"); return; }
   const QString dir = QString::fromStdString(am::paths::downloadsDir()); const QString dest = dir + "/" + QFileInfo(file_["name"].toString()).fileName();
   progress_ = 0; set("downloading", "downloading " + file_["name"].toString());
-  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(600000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
+  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(600000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setRawHeader("ngrok-skip-browser-warning", "1"); req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
   QNetworkReply* r = net_.get(req); auto* out = new QFile(dest, r); if (!out->open(QIODevice::WriteOnly | QIODevice::Truncate)) { set("error", "cannot write " + dest); r->abort(); return; }
   auto* hash = new QCryptographicHash(QCryptographicHash::Sha256);
   connect(r, &QNetworkReply::readyRead, this, [r, out, hash] { const QByteArray b = r->readAll(); out->write(b); hash->addData(b); });
@@ -252,7 +267,7 @@ void Update::downloadPlugin(const QString& id) {
   const QString u = e["url"].toString(), file = e["file"].toString(), name = e["name"].toString(), sha = e["sha256"].toString(); const qint64 size = static_cast<qint64>(e["size"].toDouble());
   if (!am::upd::hostAllowed(u.toStdString()) || !am::upd::pluginFileOk(file.toStdString())) { pluginMsg_ = name + ": refused (not one of the project's hosts)."; emit pluginsChanged(); return; }   // checked again right before the request
   QDir().mkpath(pluginDir); const QString dest = pluginDir + "/" + file, part = dest + ".part";
-  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(600000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
+  QNetworkRequest req{QUrl(u)}; req.setTransferTimeout(600000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console"); req.setRawHeader("ngrok-skip-browser-warning", "1"); req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
   QNetworkReply* r = net_.get(req); auto* out = new QFile(part, r); if (!out->open(QIODevice::WriteOnly | QIODevice::Truncate)) { pluginMsg_ = name + ": cannot write into the plug-in folder."; r->abort(); r->deleteLater(); emit pluginsChanged(); return; }
   pluginBusy_ = id; pluginProgress_ = 0; pluginMsg_ = "Downloading " + name + " ..."; emit pluginsChanged();
   auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256); auto got = std::make_shared<qint64>(0);

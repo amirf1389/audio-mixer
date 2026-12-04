@@ -111,7 +111,8 @@ inline std::vector<std::string>& extraHosts() { static std::vector<std::string> 
 // https only: the hosts the project's releases are served from, and those the owner added
 inline bool hostAllowed(const std::string& url) {
   static const char* const ok[] = {"github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
-                                 "amirfakhribadri.my", "ota.amirfakhribadri.my", "licence.amirfakhribadri.my"};   // the vendor's own domain
+                                 "amirfakhribadri.my", "ota.amirfakhribadri.my", "licence.amirfakhribadri.my",   // the vendor's own domain
+                                 "nonimperialistically-sappy-susannah.ngrok-free.dev"};   // the same portal through ngrok, while the domain is not reachable (1.27.3.4)
   const std::string h = hostOf(url); if (h.empty() || url.find('@') != std::string::npos) return false;
   for (const char* o : ok) if (h == o) return true;
   for (const std::string& e : extraHosts()) if (h == e) return true;
@@ -121,6 +122,9 @@ inline bool hostAllowed(const std::string& url) {
 // UPDATE SOURCE: the public OTA server (the default) or an OTA server on this computer (ota-server/server.js, plain http on 127.0.0.1).
 // Either way the list must carry the vendor's signature and each file its checksum; the source only says where it is read.
 inline const char* publicManifestUrl() { return "https://ota.amirfakhribadri.my/update.json"; }
+// The same signed list through the vendor's ngrok address: read when the public address cannot be reached (its name does not
+// resolve yet, or the server does not answer). The signature check is the same, so the address only changes where it is read.
+inline const char* fallbackManifestUrl() { return "https://nonimperialistically-sappy-susannah.ngrok-free.dev/update.json"; }
 inline const char* localManifestUrl() { return "http://127.0.0.1:8780/update.json"; }
 inline bool localManifest(const std::string& url) {
   for (const char* p : {"http://127.0.0.1:", "http://localhost:"}) {

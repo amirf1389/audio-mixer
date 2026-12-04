@@ -2,6 +2,33 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.6",
+   "date": "2026-12-04",
+   "title": "1.27.3.6: RECORD PAD, a window for AmF CINEMA PAN, the degree sign",
+   "items": [
+    "NEW · SAMPLES > RECORD PAD: record the master or any channel straight onto a pad and play it as a sound effect; up to 100 recorded pads, 30 seconds each, recording a pad again replaces its take",
+    "NEW · AmF CINEMA PAN has its own window on Windows (PLUG-IN WINDOW, and in any VST3 host): a round panner to drag the sound around you, and a slider for every knob",
+    "FIX · plug-in knob text shows the degree sign as ° (it read Â°)"
+   ]
+  },
+  {
+   "version": "1.27.3.5",
+   "date": "2026-12-04",
+   "title": "1.27.3.5: software updates through the vendor's ngrok address",
+   "items": [
+    "FIX · SOFTWARE UPDATE: when ota.amirfakhribadri.my cannot be reached, the check reads the same signed list through the vendor's ngrok address instead of stopping with \"Host not found\". Once the domain works, it is used again on its own",
+    "CHANGE · downloads and the update check carry ngrok's skip header, and the ngrok address is one of the project's update hosts"
+   ]
+  },
+  {
+   "version": "1.27.3.4",
+   "date": "2026-12-04",
+   "title": "1.27.3.4: a licence server address ending in /licence works",
+   "items": [
+    "FIX · LICENSE: a licence server address typed or saved with /licence on the end (the customer page's address, copied from the browser) is used without that ending. MY ACCOUNT ONLINE, MANAGE LICENCE ONLINE, ACTIVATE ONLINE, a product key and the trial no longer answer Cannot GET or Not found"
+   ]
+  },
+  {
    "version": "1.27.3.3",
    "date": "2026-12-03",
    "title": "1.27.3.3: licences reach the vendor's portal from any network",
