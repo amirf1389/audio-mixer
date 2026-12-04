@@ -25,6 +25,7 @@
         <activity android:name=".EqActivity" android:exported="false" />
         <activity android:name=".RtaEqActivity" android:exported="false" />
         <activity android:name=".SamplePadsActivity" android:exported="false" />
+        <activity android:name=".PhonePadsActivity" android:exported="false" />
         <activity android:name=".MasteringActivity" android:exported="false" />
         <activity android:name=".ConsoleStatusActivity" android:exported="false" />
         <activity android:name=".MetersActivity" android:exported="false" />

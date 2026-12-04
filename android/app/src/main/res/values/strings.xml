@@ -278,6 +278,8 @@
     <string name="clear_solo">CLR SOLO</string>
     <string name="tools_rta_note">Real-time analyzer: 31 third-octave bands from 20 Hz to 20 kHz, with peak hold. Levels are approximate dB SPL, using the SOUND LEVEL calibration; a phone microphone rolls off at the bottom and the top, so compare shapes rather than trusting absolute numbers.</string>
     <string name="home_recorder">Recorder</string>
+    <string name="home_recpad">Record pad</string>
+    <string name="home_recpad_sub">100 sound-effect pads from the mic</string>
     <string name="home_recorder_sub">Hi-res FLAC / WAV on the phone</string>
     <string name="rec_title">HI-RES RECORDER</string>
     <string name="rec_sub">The microphone or a USB interface, unprocessed, written by the AmF X1 engine.</string>

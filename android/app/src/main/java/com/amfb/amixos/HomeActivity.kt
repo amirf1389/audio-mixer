@@ -38,6 +38,7 @@ class HomeActivity : FitActivity() {
             Tile("RoutingActivity", "⇆", R.string.home_routing, R.string.home_routing_sub, v) { Nav.go(this, RoutingActivity::class.java) },
             Tile("Scenes", "▤", R.string.home_scenes, R.string.home_scenes_sub, g) { Nav.go(this, RemoteActivity::class.java) { it.putExtra("open", "scenes") } },
             Tile("ToolsActivity", "♪", R.string.home_tools, R.string.home_tools_sub, y) { Nav.go(this, ToolsActivity::class.java) },
+            Tile("PhonePadsActivity", "◉", R.string.home_recpad, R.string.home_recpad_sub, Color.parseColor("#F5A524")) { Nav.go(this, PhonePadsActivity::class.java) },
             Tile("RecorderActivity", "●", R.string.home_recorder, R.string.home_recorder_sub, Color.parseColor("#EF4444")) { Nav.go(this, RecorderActivity::class.java) },
             Tile("CalculatorActivity", "÷", R.string.home_calc, R.string.home_calc_sub, c) { Nav.go(this, CalculatorActivity::class.java) },
             Tile("PluginsActivity", "⧉", R.string.home_plugins, R.string.home_plugins_sub, v) { Nav.go(this, PluginsActivity::class.java) },
