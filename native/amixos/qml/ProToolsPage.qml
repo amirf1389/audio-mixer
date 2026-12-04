@@ -1,4 +1,4 @@
-// PRO TOOLS (PRO, STUDIO, MASTER): MULTITRACK RECORDER (the chosen channels and the master bus, one WAV or FLAC file per track, into a
+// PRO TOOLS (PRO, STUDIO, MASTER, ULTIMATE): MULTITRACK RECORDER (the chosen channels and the master bus, one WAV or FLAC file per track, into a
 // timestamped session folder), ADVANCED ANALYZER (goniometer / phase scope, correlation, loudness history) and SESSION NOTES with a
 // marker list. BASIC sees each card locked with UPGRADE. The analyzer draws only while the page is shown, a few times a second, from the
 // engine's existing scope and loudness taps (no extra audio work).
@@ -11,17 +11,29 @@ Item {
     id: page
     objectName: "proToolsPage"
     readonly property bool pro: proTools.allowed(engine.edition) || proTools.preview
+    readonly property bool ult: proTools.isUltimate(engine.edition) || proTools.preview
+    readonly property int trackLimit: proTools.preview ? 100 : proTools.tracksFor(engine.edition)
+    // the recorder's channels: every licensed channel (CHANNEL EXTEND packs and ULTIMATE add banks of 32), shown a bank at a time
+    property int bank: 0
+    readonly property int banks: Math.max(1, Math.ceil(engine.licensedChannels / 32))
+    property int autoMarkMin: 0   // ULTIMATE: a marker every N minutes while recording (0 = off)
+    property bool autoReport: true
+    property var lastTracks: []
+    function armedList() { const l = []; for (let i = 0; i < engine.licensedChannels; ++i) if (engine.armed(i)) l.push(i); return l }
+    function arm(i, on) { if (on && engine.armedCount() >= page.trackLimit) { engine.recordMessage; armNote.text = i18n.t("This edition records up to ", i18n.lang) + page.trackLimit + i18n.t(" tracks at once", i18n.lang) + (page.ult ? "." : i18n.t(" (ULTIMATE: 100).", i18n.lang)); return } armNote.text = ""; engine.setArmed(i, on) }
+    Timer { interval: Math.max(1, page.autoMarkMin) * 60000; repeat: true; running: page.ult && page.autoMarkMin > 0 && engine.recording
+        onTriggered: proTools.addMarker(engine.recordSeconds, i18n.t("Auto ", i18n.lang) + Math.round(engine.recordSeconds / 60) + " min") }
     property var pairs: []
     property real corr: 0
     property string sessionDir: ""
-    component Card: Rectangle { property string title; property string objName; default property alias body: inner.data; objectName: objName
+    component Card: Rectangle { property string title; property string objName; property bool ultOnly: false; readonly property bool open: ultOnly ? page.ult : page.pro; default property alias body: inner.data; objectName: objName
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 240; radius: 8; color: Theme.ov(0.04); border.color: Theme.lineSoft
         Text { id: ct; x: 12; y: 10; text: i18n.t(parent.title, i18n.lang); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 10; font.bold: true; font.letterSpacing: 2 }
-        Item { id: inner; anchors.fill: parent; anchors.topMargin: 30; anchors.margins: 12; visible: page.pro }
-        Rectangle { objectName: parent.objName + "Locked"; anchors.fill: parent; anchors.topMargin: 28; visible: !page.pro; color: Qt.rgba(0, 0, 0, 0.25); radius: 8
+        Item { id: inner; anchors.fill: parent; anchors.topMargin: 30; anchors.margins: 12; visible: parent.open }
+        Rectangle { objectName: parent.objName + "Locked"; anchors.fill: parent; anchors.topMargin: 28; visible: !parent.open; color: Qt.rgba(0, 0, 0, 0.25); radius: 8
             Column { anchors.centerIn: parent; spacing: 8
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: i18n.t("LOCKED", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 12; font.bold: true }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: i18n.t("PRO, STUDIO and MASTER have this tool.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: i18n.t(parent.parent.parent.ultOnly ? "ULTIMATE has this tool." : "PRO, STUDIO, MASTER and ULTIMATE have this tool.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 }
                 Rectangle { objectName: "proUpgradeBtn"; anchors.horizontalCenter: parent.horizontalCenter; implicitWidth: ut.implicitWidth + 22; width: implicitWidth; height: 24; radius: 7; color: "transparent"; border.color: Theme.amber
                     Text { id: ut; anchors.centerIn: parent; text: i18n.t("UPGRADE", i18n.lang); color: Theme.amber; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Window.window.current = "renew" } } } } }
@@ -32,18 +44,28 @@ Item {
             // MULTITRACK RECORDER
             Card { title: "MULTITRACK RECORDER"; objName: "proRecorder"
                 ColumnLayout { anchors.fill: parent; spacing: 6
-                    Text { text: i18n.t("Tracks: pick the channels; each is its own file.", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: i18n.t("Tracks: pick the channels; each is its own file. Up to ", i18n.lang) + page.trackLimit + i18n.t(" tracks", i18n.lang) + (engine.licensedChannels > 32 ? i18n.t(", channels 1 to ", i18n.lang) + engine.licensedChannels : "") + "."; color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    RowLayout { spacing: 4; visible: page.banks > 1; objectName: "proBanks"
+                        Repeater { model: page.banks; delegate: Rectangle { objectName: "proBank" + index; width: 56; height: 18; radius: 5; color: page.bank === index ? Theme.amber : Theme.ov(0.08)
+                            Text { anchors.centerIn: parent; text: (index * 32 + 1) + "-" + Math.min(engine.licensedChannels, index * 32 + 32); color: page.bank === index ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 7; font.bold: true }
+                            MouseArea { anchors.fill: parent; onClicked: page.bank = index } } } }
+                    RowLayout { spacing: 4
+                        Button { objectName: "proArmBank"; text: i18n.t("ARM THESE", i18n.lang); enabled: !engine.recording; onClicked: { for (let i = page.bank * 32; i < Math.min(engine.licensedChannels, page.bank * 32 + 32); ++i) if (!engine.armed(i)) page.arm(i, true) } }
+                        Button { objectName: "proArmNone"; text: i18n.t("ARM NONE", i18n.lang); enabled: !engine.recording; onClicked: { for (let i = 0; i < engine.licensedChannels; ++i) if (engine.armed(i)) engine.setArmed(i, false); armNote.text = "" } }
+                        Text { text: { engine.recordMessage; return engine.armedCount() + " / " + page.trackLimit } color: Theme.amber; font.family: Theme.mono; font.pixelSize: 9; font.bold: true } }
+                    Text { id: armNote; objectName: "proArmNote"; visible: text !== ""; color: Theme.danger; font.family: Theme.mono; font.pixelSize: 8; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     Flow { Layout.fillWidth: true; spacing: 3
-                        Repeater { model: Math.min(32, engine.licensedChannels); delegate: Rectangle { objectName: "proArm" + index; width: 30; height: 20; radius: 5; readonly property bool on: { engine.recordMessage; engine.recordFolder; return engine.armed(index) }
-                            color: on ? Theme.danger : Theme.ov(0.08); Text { anchors.centerIn: parent; text: index + 1; color: parent.on ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
-                            MouseArea { anchors.fill: parent; enabled: !engine.recording; onClicked: engine.setArmed(index, !parent.on) } } } }
+                        Repeater { model: Math.max(0, Math.min(32, engine.licensedChannels - page.bank * 32)); delegate: Rectangle { readonly property int ch: page.bank * 32 + index; objectName: "proArm" + ch; width: 30; height: 20; radius: 5; readonly property bool on: { engine.recordMessage; engine.recordFolder; return engine.armed(ch) }
+                            color: on ? Theme.danger : Theme.ov(0.08); Text { anchors.centerIn: parent; text: parent.ch + 1; color: parent.on ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                            MouseArea { anchors.fill: parent; enabled: !engine.recording; onClicked: page.arm(parent.ch, !parent.on) } } } }
                     RowLayout { spacing: 6
                         Button { objectName: "proRecMaster"; text: engine.recordMaster ? i18n.t("MASTER BUS: ON", i18n.lang) : i18n.t("MASTER BUS: OFF", i18n.lang); enabled: !engine.recording; onClicked: engine.recordMaster = !engine.recordMaster }
                         Button { objectName: "proRecWav"; text: "WAV"; highlighted: engine.recordFormat !== 4; enabled: !engine.recording; onClicked: engine.recordFormat = 0 }
                         Button { objectName: "proRecFlac"; text: "FLAC"; highlighted: engine.recordFormat === 4; enabled: !engine.recording; onClicked: engine.recordFormat = 4 } }
                     RowLayout { spacing: 6
                         Button { objectName: "proRecStart"; text: engine.recording ? i18n.t("STOP", i18n.lang) : i18n.t("RECORD SESSION", i18n.lang)
-                            onClicked: { if (engine.recording) { engine.stopRecording(); proTools.saveTo(page.sessionDir); return }
+                            onClicked: { if (engine.recording) { const secs = engine.recordSeconds; engine.stopRecording(); proTools.saveTo(page.sessionDir); if (page.ult && page.autoReport) proTools.saveReport(page.sessionDir, secs, page.lastTracks); return }
+                                page.lastTracks = page.armedList(); if (page.ult) proTools.clearHistory();
                                 const base = engine.recordFolder; const dir = proTools.makeSessionFolder(base); if (!dir) return; page.sessionDir = dir; engine.recordFolder = dir; engine.startRecording(); engine.recordFolder = base } }
                         Button { text: i18n.t("MARK", i18n.lang); enabled: engine.recording; onClicked: proTools.addMarker(engine.recordSeconds, "") }
                         Text { text: engine.recording ? engine.recordSeconds.toFixed(1) + " s" : ""; color: Theme.danger; font.family: Theme.mono; font.pixelSize: 10; font.bold: true } }
@@ -80,6 +102,18 @@ Item {
                             Text { text: "✕"; color: Theme.muted; font.pixelSize: 10; MouseArea { anchors.fill: parent; onClicked: proTools.removeMarker(modelData.id) } } } }
                     TextArea { objectName: "proNotesText"; Layout.fillWidth: true; Layout.preferredHeight: 70; placeholderText: i18n.t("Session notes", i18n.lang); text: proTools.notes; wrapMode: TextEdit.Wrap; onEditingFinished: proTools.notes = text }
                     Button { text: i18n.t("SAVE TO SESSION", i18n.lang); enabled: page.sessionDir !== ""; onClicked: proTools.saveTo(page.sessionDir) } } }
+            // ULTIMATE SESSION (ULTIMATE only)
+            Card { title: "ULTIMATE SESSION"; objName: "proUltimate"; ultOnly: true
+                ColumnLayout { anchors.fill: parent; spacing: 6
+                    Text { text: i18n.t("ULTIMATE records up to 100 tracks in one take across all 300 channels, drops markers by itself and writes a session report next to the files.", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: i18n.t("AUTO MARKER", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
+                    RowLayout { spacing: 4
+                        Repeater { model: [0, 1, 5, 10, 30]; delegate: Button { objectName: "proAutoMark" + modelData; text: modelData === 0 ? i18n.t("OFF", i18n.lang) : modelData + i18n.t(" MIN", i18n.lang); highlighted: page.autoMarkMin === modelData; onClicked: page.autoMarkMin = modelData } } }
+                    Button { objectName: "proAutoReport"; text: page.autoReport ? i18n.t("SESSION REPORT: ON", i18n.lang) : i18n.t("SESSION REPORT: OFF", i18n.lang); onClicked: page.autoReport = !page.autoReport }
+                    Text { text: i18n.t("The report (report.txt): length, tracks, loudness peaks and average, markers and notes. Keep the analyzer card on screen while recording for the loudness.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Button { objectName: "proArmAllUlt"; text: i18n.t("ARM CHANNELS 1-100", i18n.lang); enabled: !engine.recording; onClicked: { for (let i = 0; i < Math.min(100, engine.licensedChannels); ++i) if (!engine.armed(i)) page.arm(i, true) } }
+                    Button { text: i18n.t("SAVE REPORT NOW", i18n.lang); enabled: page.sessionDir !== ""; onClicked: proTools.saveReport(page.sessionDir, engine.recording ? engine.recordSeconds : 0, page.armedList()) }
+                    Item { Layout.fillHeight: true } } }
         }
     }
 }

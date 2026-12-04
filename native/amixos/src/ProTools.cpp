@@ -5,11 +5,30 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QStringList>
 #include <algorithm>
 #include <cmath>
 
 ProTools::ProTools(const QString& stateFile, QObject* parent) : QObject(parent), state_(stateFile) { load(); }
-bool ProTools::tierAllows(const QString& e) { const QString u = e.toUpper(); return u == "PRO" || u == "STUDIO" || u == "MASTER"; }
+bool ProTools::tierAllows(const QString& e) { const QString u = e.toUpper(); return u == "PRO" || u == "STUDIO" || u == "MASTER" || u == "ULTIMATE"; }
+bool ProTools::ultimate(const QString& e) { return e.toUpper() == "ULTIMATE"; }
+int ProTools::trackLimit(const QString& e) { return ultimate(e) ? 100 : tierAllows(e) ? 32 : 0; }
+QString ProTools::reportText(double seconds, const QVariantList& tracks) const {
+  double maxM = -70, maxS = -70, sum = 0; int n = 0;
+  for (const auto& p : hist_) { maxM = std::max(maxM, p.first); maxS = std::max(maxS, p.second); if (p.second > -70) { sum += p.second; ++n; } }
+  QStringList ch; for (const QVariant& v : tracks) ch << QString::number(v.toInt() + 1);
+  const int t = int(std::max(0.0, seconds));
+  QString out = QStringLiteral("AmF X1 ULTIMATE SESSION REPORT\n%1\n\nLength: %2:%3:%4\nTracks: %5 (channels %6)\n")
+    .arg(session_.isEmpty() ? QDateTime::currentDateTime().toString(Qt::ISODate) : session_).arg(t / 3600, 2, 10, QChar('0')).arg(t / 60 % 60, 2, 10, QChar('0')).arg(t % 60, 2, 10, QChar('0'))
+    .arg(tracks.size()).arg(ch.isEmpty() ? QStringLiteral("none") : ch.join(", "));
+  out += hist_.isEmpty() ? QStringLiteral("Loudness: no reading (the analyzer was not open)\n")
+    : QStringLiteral("Loudness: max momentary %1 LUFS, max short-term %2 LUFS, average short-term %3 LUFS\n").arg(maxM, 0, 'f', 1).arg(maxS, 0, 'f', 1).arg(n ? sum / n : -70.0, 0, 'f', 1);
+  out += QStringLiteral("Markers: %1\n").arg(marks_.size());
+  for (const Marker& m : marks_) out += QStringLiteral("  %1 s  %2\n").arg(m.t, 0, 'f', 1).arg(m.label);
+  if (!notes_.isEmpty()) out += QStringLiteral("\nNotes:\n") + notes_ + '\n';
+  return out; }
+bool ProTools::saveReport(const QString& folder, double seconds, const QVariantList& tracks) const { if (folder.isEmpty() || !QDir(folder).exists()) return false;
+  QSaveFile f(QDir(folder).filePath(QStringLiteral("report.txt"))); if (!f.open(QIODevice::WriteOnly)) return false; f.write(reportText(seconds, tracks).toUtf8()); return f.commit(); }
 QString ProTools::sessionName(const QDateTime& at) { return QStringLiteral("Session ") + at.toString(QStringLiteral("yyyy-MM-dd HH-mm-ss")); }
 QString ProTools::makeSessionFolder(const QString& base) {
   if (base.isEmpty()) return {};
