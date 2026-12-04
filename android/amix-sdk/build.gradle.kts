@@ -11,7 +11,7 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 26
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-fexceptions", "-frtti"); arguments += listOf("-DANDROID_STL=c++_shared") } }
         consumerProguardFiles("consumer-rules.pro")
         aarMetadata { minCompileSdk = 26 }
