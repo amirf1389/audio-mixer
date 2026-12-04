@@ -1474,6 +1474,9 @@ int main(int argc, char* argv[]) {
         for (int k = 0; k < 10; ++k) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
         QQuickItem* lk = win->findChild<QQuickItem*>("proRecorderLocked"); if (!lk) std::printf("amixos --smoke: PRO TOOLS page %p, current %s\n", (void*)win->findChild<QObject*>("proToolsPage"), qPrintable(win->property("current").toString()));
         const bool basic = !ProTools::tierAllows(engine.edition()); const bool lockedOk = lk && lk->isVisible() == basic;
+        QQuickItem* ul = win->findChild<QQuickItem*>("proUltimateLocked"); const bool ultOk = ul && ul->isVisible() == !ProTools::ultimate(engine.edition())
+          && ProTools::tierAllows("ULTIMATE") && ProTools::trackLimit("ULTIMATE") == 100 && ProTools::trackLimit("PRO") == 32 && ProTools::trackLimit("BASIC") == 0 && !ProTools::ultimate("MASTER");
+        std::printf("amixos --smoke: PRO TOOLS ULTIMATE card %s, rules %d\n", ul ? (ul->isVisible() ? "locked" : "open") : "missing", ultOk); if (!ultOk) { std::fprintf(stderr, "amixos --smoke: ULTIMATE SESSION gating failed\n"); return 298; }
         const int port0 = settings.remotePort(); const bool portOk = !settings.setRemotePort(80) && !settings.setRemotePort(70000) && settings.remotePort() == port0;
         std::printf("amixos --smoke: PRO TOOLS %s, cards %s; remote port %d, out-of-range refused %d\n", qPrintable(engine.edition()), lk ? (lk->isVisible() ? "locked" : "open") : "missing", port0, portOk);
         win->setProperty("current", was); if (!lockedOk || !portOk) { std::fprintf(stderr, "amixos --smoke: PRO TOOLS gating or the port check failed\n"); return 297; } }

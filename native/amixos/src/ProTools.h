@@ -1,4 +1,4 @@
-// PRO TOOLS (PRO, STUDIO and MASTER editions): the MULTITRACK RECORDER's timestamped session folder, the ADVANCED ANALYZER's
+// PRO TOOLS (PRO, STUDIO, MASTER and ULTIMATE editions; ULTIMATE also has the ULTIMATE SESSION card): the MULTITRACK RECORDER's timestamped session folder, the ADVANCED ANALYZER's
 // numbers (phase correlation, goniometer points, loudness history) and the SESSION NOTES / MARKER list. Plain Qt Core: the engine's
 // existing taps (lissajous points, telemetry loudness, the recorder) feed it from QML, so nothing here touches the audio thread.
 #pragma once
@@ -16,7 +16,15 @@ class ProTools : public QObject {
   Q_PROPERTY(bool preview MEMBER preview_ NOTIFY markersChanged)   // --shots only: the cards drawn unlocked for the pictures
  public:
   explicit ProTools(const QString& stateFile = QString(), QObject* parent = nullptr);
-  static bool tierAllows(const QString& edition);                         // PRO and above
+  static bool tierAllows(const QString& edition);                         // PRO and above (ULTIMATE included)
+  static bool ultimate(const QString& edition);                           // ULTIMATE only: 100-track recording, auto markers, session report
+  static int trackLimit(const QString& edition);                          // tracks one take may record: ULTIMATE 100, PRO / STUDIO / MASTER 32, BASIC 0
+  Q_INVOKABLE bool isUltimate(const QString& edition) const { return ultimate(edition); }
+  Q_INVOKABLE int tracksFor(const QString& edition) const { return trackLimit(edition); }
+  // SESSION REPORT (ULTIMATE): the take's loudness from the history (max momentary / short-term, average short-term), its markers and
+  // notes, and the channels recorded, written as report.txt into the session folder
+  Q_INVOKABLE QString reportText(double seconds, const QVariantList& tracks) const;
+  Q_INVOKABLE bool saveReport(const QString& folder, double seconds, const QVariantList& tracks) const;
   Q_INVOKABLE bool allowed(const QString& edition) const { return tierAllows(edition); }
   static QString sessionName(const QDateTime& at);                       // "Session 2026-11-25 14-03-07"
   Q_INVOKABLE QString makeSessionFolder(const QString& base);           // creates base/Session ..., returns its path ("" on failure)

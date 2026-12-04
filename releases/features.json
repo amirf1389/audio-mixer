@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.7",
+   "date": "2026-12-05",
+   "title": "1.27.3.7: PRO TOOLS for ULTIMATE, extend channels in the recorder",
+   "items": [
+    "FIX · PRO TOOLS opens on ULTIMATE (it was locked to PRO, STUDIO and MASTER)",
+    "NEW · MULTITRACK RECORDER reaches every licensed channel, CHANNEL EXTEND packs included, in banks of 32, with ARM THESE / ARM NONE and a track counter",
+    "NEW · ULTIMATE SESSION: up to 100 tracks in one take (others 32), auto markers every 1 / 5 / 10 / 30 minutes, and a session report (length, tracks, loudness, markers, notes) saved next to the files"
+   ]
+  },
+  {
    "version": "1.27.3.6",
    "date": "2026-12-04",
    "title": "1.27.3.6: RECORD PAD, a window for AmF CINEMA PAN, the degree sign",
