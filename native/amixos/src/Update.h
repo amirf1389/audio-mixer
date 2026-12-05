@@ -51,6 +51,7 @@ class Update : public QObject {
   explicit Update(const QString& currentVersion, QObject* parent = nullptr);
   QString state() const { return state_; } QString message() const { return msg_; } QString latest() const { return latest_; } QString channel() const { return channel_; } QString released() const { return released_; }
   QStringList notes() const { return notes_; } QVariantMap file() const { return file_; } QString downloaded() const { return downloaded_; } QString current() const { return current_; } bool packaged() const; int progress() const { return progress_; }
+  static QString manifestUrl(const QString& link);   // a download-page link (…/ota/) turned into the list's address (…/update.json)
   QString url() const { return s_.value("update/url", kDefaultUrl).toString(); } void setUrl(const QString& u);
   bool checkAtStart() const { return s_.value("update/checkAtStart", true).toBool(); } void setCheckAtStart(bool v) { s_.setValue("update/checkAtStart", v); emit changed(); }
   QString lastCheck() const { return s_.value("update/lastCheck").toString(); }
@@ -94,7 +95,12 @@ class Update : public QObject {
   bool loadLocalWith(const QString& path, bool allowOlder, const std::vector<am::lic::Jwk>& trusted);   // the same with other trusted keys (the tests)
   bool canInstall() const; QString justUpdated() const { return justUpdated_; } QString failedUpdate() const { return failed_; }
   bool autoDownload() const { return s_.value("update/autoDownload", true).toBool(); } void setAutoDownload(bool v) { s_.setValue("update/autoDownload", v); emit changed(); }
-  Q_INVOKABLE bool installAndRestart();                             // re-checks the file's sha256, starts the setup silently with /RESTART and quits the console; the setup starts it again
+  // AUTO INSTALL (on by default): a verified update is installed by itself and the console starts again, but only while nothing is
+  // being recorded or broadcast (busy_ says so); otherwise it waits and tries again every minute.
+  bool autoInstall() const { return s_.value("update/autoInstall", true).toBool(); } Q_INVOKABLE void setAutoInstall(bool v) { s_.setValue("update/autoInstall", v); emit changed(); }
+  std::function<bool()> busy_;
+  void tryAutoInstall();
+    Q_INVOKABLE bool installAndRestart();                             // re-checks the file's sha256, starts the setup silently with /RESTART and quits the console; the setup starts it again
   Q_INVOKABLE void acknowledgeUpdate() { justUpdated_.clear(); failed_.clear(); emit changed(); }
  signals:
   void restarting();

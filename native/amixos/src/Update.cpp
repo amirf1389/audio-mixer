@@ -199,9 +199,10 @@ bool Update::applyManifest(const QString& text) {
 bool Update::packaged() const { return bg::packaged(); }
 void Update::check() {
   if (packaged()) { set("upToDate", "installed from the Microsoft Store: updates come through the Store"); return; }
-  const QString u = url(); if (!sourceAllowed(u)) { set("error", "the manifest URL is not on one of the project's hosts"); return; }
+  const QString u = manifestUrl(url()); if (!sourceAllowed(u)) { set("error", "the manifest URL is not on one of the project's hosts"); return; }
+  if (u != url()) { s_.setValue("update/url", u); s_.sync(); }   // a saved download-page address becomes the list's own address
   set("checking", "reading " + u);
-  readManifest(u, u == QLatin1String(am::upd::publicManifestUrl()));
+  readManifest(u, u != QLatin1String(am::upd::fallbackManifestUrl()));
 }
 // Reads the list at u. The public address falls back once to the same list through ngrok when it cannot be reached (a name that
 // does not resolve yet, a refused or timed-out connection); any other answer (a bad signature, a 404) is reported as it is.
@@ -214,11 +215,23 @@ void Update::readManifest(const QString& u, bool mayFallBack) {
     if (e != QNetworkReply::NoError) {
       const bool unreachable = e == QNetworkReply::HostNotFoundError || e == QNetworkReply::ConnectionRefusedError || e == QNetworkReply::TimeoutError
                             || e == QNetworkReply::OperationCanceledError || e == QNetworkReply::RemoteHostClosedError || e == QNetworkReply::SslHandshakeFailedError;
-      if (mayFallBack && unreachable) { const QString f = QString::fromLatin1(am::upd::fallbackManifestUrl()); set("checking", "reading " + f + " (" + QUrl(u).host() + " cannot be reached)"); readManifest(f, false); return; }
+      if (mayFallBack) { (void)unreachable; const QString f = QString::fromLatin1(am::upd::fallbackManifestUrl()); set("checking", "reading " + f + " (" + QUrl(u).host() + " cannot be reached)"); readManifest(f, false); return; }
       set("error", "cannot read the manifest: " + r->errorString()); return;
     }
-    applyManifest(QString::fromUtf8(r->readAll()));
+    const QByteArray body = r->readAll();
+    // a page that is not the list (an HTML download page, a sign-in page): try the list through the vendor's own address once
+    if (mayFallBack && !body.trimmed().startsWith('{')) { const QString f = QString::fromLatin1(am::upd::fallbackManifestUrl()); set("checking", "reading " + f + " (" + QUrl(u).host() + " did not return the update list)"); readManifest(f, false); return; }
+    applyManifest(QString::fromUtf8(body));
   });
+}
+// THE LIST'S OWN ADDRESS: a link to the download page (https://host/ota/, https://host/ota) or to the server itself is turned into the
+// address of its update list (https://host/update.json); an address that already names a .json file is kept as it is.
+QString Update::manifestUrl(const QString& link) {
+  QUrl u(link.trimmed()); if (!u.isValid() || u.scheme() != "https") return link.trimmed();
+  QString p = u.path(); if (p.endsWith(".json", Qt::CaseInsensitive)) return u.toString();
+  if (p.endsWith('/')) p.chop(1);
+  if (p.endsWith("/ota", Qt::CaseInsensitive)) p.chop(4);
+  u.setPath(p + "/update.json"); u.setQuery(QString()); u.setFragment(QString()); return u.toString();
 }
 void Update::download() {
   if (packaged()) { set("upToDate", "installed from the Microsoft Store: updates come through the Store"); return; }
@@ -235,7 +248,8 @@ void Update::download() {
     r->deleteLater(); out->close(); const QString got = QString::fromLatin1(hash->result().toHex()); delete hash;
     if (r->error() != QNetworkReply::NoError) { QFile::remove(dest); set("error", "download failed: " + r->errorString()); return; }
     if (got != file_["sha256"].toString().toLower()) { QFile::remove(dest); set("error", "the download's sha256 does not match the signed manifest: deleted"); return; }
-    downloaded_ = dest; progress_ = 100; set("downloaded", "verified and saved: " + dest + ". Open it to install; the console does not run installers itself.");
+    downloaded_ = dest; progress_ = 100; set("downloaded", "verified and saved: " + dest + (autoInstall() ? QStringLiteral(". Installing by itself when nothing is recording or live.") : QStringLiteral(". Press INSTALL AND RESTART.")));
+    if (autoInstall()) tryAutoInstall();
   });
 }
 int Update::setPluginList(const QJsonArray& list) {
@@ -353,4 +367,11 @@ QVariantList Update::scanLocal() {
       QString why; const QJsonObject m = verifiedPayload(QString::fromUtf8(f.readAll()), {am::lic::kVendorJwk}, why);
       c["ok"] = !m.isEmpty(); c["why"] = why; c["version"] = m.value("version").toString(); c["older"] = !m.isEmpty() && compareVersions(m.value("version").toString(), current_) < 0; out << c; } }
   return out;
+}
+
+// AUTO INSTALL: as soon as nothing is recording or live; checked again every minute until then
+void Update::tryAutoInstall() {
+  if (!autoInstall() || state_ != "downloaded" || compareVersions(latest_, current_) <= 0) return;
+  if (busy_ && busy_()) { QTimer::singleShot(60000, this, [this] { tryAutoInstall(); }); return; }
+  installAndRestart();
 }

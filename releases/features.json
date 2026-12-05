@@ -2,6 +2,25 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.12",
+   "date": "2026-12-06",
+   "title": "1.27.3.12: a cleaner setup for security tools",
+   "items": [
+    "SECURITY · the 32-bit ASIO driver is registered by the setup writing its registry keys, no more regsvr32 (security tools flag regsvr32 loading a DLL)",
+    "SECURITY · the phone remote's firewall rule is made and removed with Windows' own firewall commands, no more netsh delete (flagged as firewall tampering)"
+   ]
+  },
+  {
+   "version": "1.27.3.11",
+   "date": "2026-12-06",
+   "title": "1.27.3.11: updates that find their list and install themselves",
+   "items": [
+    "FIX · an update link to the download page (…/ota/) is turned into the update list's own address (…/update.json); the check had failed quietly since 4 December",
+    "FIX · when the saved update address does not answer with the list (any error, or a page instead of the list), the console reads the list through the vendor's .dev address",
+    "NEW · AUTO INSTALL (on by default): a verified update installs by itself and the console starts again, waiting while you record or are live"
+   ]
+  },
+  {
    "version": "1.27.3.10",
    "date": "2026-12-05",
    "title": "1.27.3.10: no echo from COMPUTER SOUND, the real version in Windows",
