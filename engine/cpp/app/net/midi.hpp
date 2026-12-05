@@ -87,4 +87,29 @@ class MidiPorts {
   std::string id_; MidiSink sink_; MidiParser parser_; std::atomic<bool> open_{false}; void* h_ = nullptr; std::thread th_;
 };
 
+// MIDI OUT (Windows; elsewhere it reports no ports): the motor faders, lights and displays of a control surface
+std::vector<MidiPortInfo> midiOutputs();
+class MidiOut {
+ public:
+  ~MidiOut() { close(); }
+  bool open(const std::string& id, std::string& err);
+  void close();
+  bool isOpen() const { return h_ != nullptr; }
+  void send(std::uint8_t status, std::uint8_t d1, std::uint8_t d2);
+ private:
+  void* h_ = nullptr; std::mutex m_;
+};
+
+// MACKIE CONTROL (MCU): the protocol of motorized surfaces (Behringer X-Touch / X-Touch One, iCON, Mackie MCU, many others in MCU mode).
+// 8 channel faders = pitch bend on MIDI channels 1..8, the master fader = channel 9; 14 bits; a fader's TOUCH = notes 104..111 (master
+// 112); REC 0..7, SOLO 8..15, MUTE 16..23, SELECT 24..31; BANK < > = notes 46 / 47, CHANNEL < > = 48 / 49. A light is the same note sent
+// back (127 on, 0 off). The fader law used here: 0 .. 1 of travel = -inf .. +10 dB, with 0 dB at 75 % as on most consoles.
+namespace mcu {
+struct Event { enum Kind { None, Fader, Master, Touch, Mute, Solo, Select, BankLeft, BankRight, ChanLeft, ChanRight } kind = None; int ch = 0; double value = 0; bool down = false; };
+Event parse(const MidiMsg& m);                     // ch 0..7 on the surface; value: fader travel 0 .. 1
+double travelToDb(double t);                       // 0 .. 1 -> dB (-inf as -120)
+double dbToTravel(double db);
+inline std::uint16_t travelTo14(double t) { const double c = t < 0 ? 0 : t > 1 ? 1 : t; return static_cast<std::uint16_t>(c * 16383.0 + 0.5); }
+}  // namespace mcu
+
 }  // namespace am::net

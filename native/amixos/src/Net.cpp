@@ -140,6 +140,7 @@ void Net::midiIn(int status, int d1, int d2) {
   if (frame_ && frame_->handleMidi(status, d1, d2)) { midiLast_ = QStringLiteral("I/O FRAME %1 %2").arg(d1).arg(d2); emit statsChanged(); return; }   // notes 36..48: GPIO inputs and LOCATE
   const int type = m.type(); const char* tn = type == 0xb0 ? "CC" : type == 0x90 ? "NOTE ON" : type == 0x80 ? "NOTE OFF" : type == 0xe0 ? "BEND" : type == 0xc0 ? "PROGRAM" : "MIDI";
   midiLast_ = QStringLiteral("%1 %2 = %3 · ch %4").arg(QLatin1String(tn)).arg(m.d1).arg(m.d2).arg(m.channel() + 1);
+  if (mcuOn_) { mcuIn(m); return; }   // a Mackie Control surface speaks its own protocol
   if (map_.offer(m)) { s_.setValue("net/midiMap", QString::fromStdString(map_.save())); emit statsChanged(); return; }
   const MidiAction a = map_.apply(m);
   if (a.strip < 0 || a.strip >= kNetStrips) return;
@@ -151,4 +152,45 @@ void Net::midiIn(int status, int d1, int d2) {
     case MidiAction::Solo: engine_->setSolo(a.strip, !engine_->stripState()[a.strip].toMap()["solo"].toBool()); break;
     default: break;
   }
+}
+
+// ---- MOTORIZED FADERS (MACKIE CONTROL)
+QVariantList Net::midiOutputs() const { QVariantList l; for (const auto& p : am::net::midiOutputs()) l << QVariantMap{{"id", QString::fromStdString(p.id)}, {"name", QString::fromStdString(p.name)}}; return l; }
+bool Net::openMcu(const QString& inId, const QString& outId) {
+  mcuTimer_.stop(); mcuOut_.close(); mcuOn_ = false;
+  if (inId.isEmpty() && outId.isEmpty()) { ports_.close(); emit changed(); return true; }
+  if (!openMidi(inId)) return false;
+  std::string err; if (!outId.isEmpty() && !mcuOut_.open(outId.toStdString(), err)) { fail(QString::fromStdString(err)); return false; }
+  mcuOn_ = true; mcuBank_ = 0; for (bool& t : mcuTouch_) t = false; for (int& l : mcuLight_) l = -1; mcuRecall();
+  if (!mcuTimer_.isActive()) { mcuTimer_.setInterval(33); disconnect(&mcuTimer_, nullptr, this, nullptr); connect(&mcuTimer_, &QTimer::timeout, this, &Net::mcuFeedback); }
+  mcuTimer_.start(); msg_ = tr("MACKIE CONTROL on: the surface's faders follow the console (bank 1-8)."); emit changed(); return true;
+}
+void Net::mcuIn(const am::net::MidiMsg& m) {
+  using am::net::mcu::Event; const Event e = am::net::mcu::parse(m); const int strip = mcuBank_ * 8 + e.ch;
+  const int banks = std::max(1, (std::min(kNetStrips, engine_->licensedChannels()) + 7) / 8);
+  switch (e.kind) {
+    case Event::Fader: if (strip < kNetStrips) { engine_->setGain(strip, am::net::mcu::travelToDb(e.value)); mcuSent_[e.ch] = static_cast<int>(am::net::mcu::travelTo14(e.value)); } break;
+    case Event::Master: engine_->setMaster(am::net::mcu::travelToDb(e.value)); mcuMasterSent_ = static_cast<int>(am::net::mcu::travelTo14(e.value)); break;
+    case Event::Touch: if (e.ch >= 0 && e.ch <= 8) mcuTouch_[e.ch] = e.down; if (!e.down) { if (e.ch < 8) mcuSent_[e.ch] = -1; else mcuMasterSent_ = -1; } break;   // let go: the motor takes the console's value again
+    case Event::Mute: if (strip < kNetStrips) engine_->setMute(strip, !engine_->stripState()[strip].toMap()["mute"].toBool()); break;
+    case Event::Solo: if (strip < kNetStrips) engine_->setSolo(strip, !engine_->stripState()[strip].toMap()["solo"].toBool()); break;
+    case Event::BankLeft: case Event::ChanLeft: if (mcuBank_ > 0) { --mcuBank_; mcuRecall(); } break;
+    case Event::BankRight: case Event::ChanRight: if (mcuBank_ + 1 < banks) { ++mcuBank_; mcuRecall(); } break;
+    default: break;
+  }
+  midiLast_ = QStringLiteral("MCU bank %1-%2").arg(mcuBank_ * 8 + 1).arg(mcuBank_ * 8 + 8); emit statsChanged();
+}
+void Net::mcuFeedback() {
+  if (!mcuOn_ || !mcuOut_.isOpen()) return;
+  const QVariantList st = engine_->stripState();
+  for (int ch = 0; ch < 8; ++ch) {
+    const int strip = mcuBank_ * 8 + ch; const QVariantMap m = strip < st.size() ? st[strip].toMap() : QVariantMap();
+    if (!mcuTouch_[ch]) { const int v = m.isEmpty() ? 0 : am::net::mcu::travelTo14(am::net::mcu::dbToTravel(m["db"].toDouble()));
+      if (v != mcuSent_[ch]) { mcuOut_.send(static_cast<std::uint8_t>(0xe0 | ch), static_cast<std::uint8_t>(v & 0x7f), static_cast<std::uint8_t>(v >> 7)); mcuSent_[ch] = v; } }
+    const int mute = m["mute"].toBool() ? 127 : 0, solo = m["solo"].toBool() ? 127 : 0;
+    if (mute != mcuLight_[ch]) { mcuOut_.send(0x90, static_cast<std::uint8_t>(16 + ch), static_cast<std::uint8_t>(mute)); mcuLight_[ch] = mute; }
+    if (solo != mcuLight_[8 + ch]) { mcuOut_.send(0x90, static_cast<std::uint8_t>(8 + ch), static_cast<std::uint8_t>(solo)); mcuLight_[8 + ch] = solo; }
+  }
+  if (!mcuTouch_[8]) { const int v = am::net::mcu::travelTo14(am::net::mcu::dbToTravel(engine_->masterDb()));
+    if (v != mcuMasterSent_) { mcuOut_.send(0xe8, static_cast<std::uint8_t>(v & 0x7f), static_cast<std::uint8_t>(v >> 7)); mcuMasterSent_ = v; } }
 }

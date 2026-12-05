@@ -407,6 +407,15 @@ class Multiband final : public Multi { public: explicit Multiband(double fs); co
 class Imager final : public Multi { public: explicit Imager(double fs); const char* kind() const override { return "imager"; } const char* name() const override { return "STEREO IMAGER"; }
   std::string text(const std::string& id, double v) const override; void reset() override; void process(float* L, float* R, std::size_t n) override;
  private: void design(); Biquad lp_; };
+// DYNAMIC M/S WIDENER: stereo width that follows the music. WIDTH (0 .. 200 %) is the side level when the middle is quiet; as the middle
+// (voice, kick, bass) gets loud against the sides, DYNAMIC pulls the widening back so the centre stays solid and the mix does not go
+// hollow. MONO BASS keeps the sides out below its frequency (40 .. 400 Hz) so the low end stays mono for clubs, phones and vinyl.
+// SAFE watches the correlation of left and right (a meter of how mono-compatible the result is) and narrows the sides when it goes below
+// zero, so the mix never cancels out on a mono speaker. OUTPUT trims the level.
+class DynWidener final : public Multi { public: explicit DynWidener(double fs); const char* kind() const override { return "dynwidener"; } const char* name() const override { return "DYNAMIC M/S WIDENER"; }
+  std::string text(const std::string& id, double v) const override; void reset() override; void process(float* L, float* R, std::size_t n) override;
+  double correlation() const { return corr_.load(); }   // -1 .. +1 of the output, for a meter
+ private: void design(); Biquad lp_; double em_ = 0, es_ = 0, lr_ = 0, ll_ = 0, rr_ = 0, g_ = 1; std::atomic<double> corr_{1.0}; };
 // AUTO PAN: moves the sound between the speakers: RATE 0.05 .. 10 Hz, DEPTH, SHAPE (sine .. triangle .. square). Equal-power.
 class AutoPan final : public Multi { public: explicit AutoPan(double fs); const char* kind() const override { return "autopan"; } const char* name() const override { return "AUTO PAN"; }
   std::string text(const std::string& id, double v) const override; void reset() override; void process(float* L, float* R, std::size_t n) override;

@@ -39,6 +39,7 @@
 #include "measure/measure.hpp"
 #include "fx/fx.hpp"
 #include "Scope.h"
+#include "Replay.h"
 #include "Generator.h"
 
 class Engine : public QObject {
@@ -218,6 +219,7 @@ class Engine : public QObject {
   Q_INVOKABLE void checkHotplug();                                 // one poll now
   // BLUETOOTH START that does not give up at the first refusal: the endpoint's own sample rate, then without the hands-free microphone (opening
   // it drops a headset to phone quality or fails outright), then the same device on the other Windows path (DirectSound <-> WASAPI shared).
+  bool outIsBluetooth(const QString& outDevice) const;   // the start's output (named, or the default) is a Bluetooth device
   Q_INVOKABLE bool openBluetooth(const QString& backend, const QString& inId, const QString& outId, int frames);
   Q_INVOKABLE QString bluetoothNote() const { return btNote_; }
   Q_INVOKABLE bool open(const QString& backend, const QString& inDevice, const QString& outDevice, double sampleRate, int frames, int inChannels, int outChannels);
@@ -562,6 +564,13 @@ class Engine : public QObject {
   Q_INVOKABLE void setGain(int strip, double db);
   Q_INVOKABLE void setPan(int strip, double pan);
   Q_INVOKABLE void setMute(int strip, bool on);
+  // HIGHLIGHT REPLAY (streamer): keep the last 30 .. 300 s of the master in memory; SAVE HIGHLIGHT writes it to <recordings>/highlights
+  Q_INVOKABLE bool setReplay(int seconds);                      // 0 switches it off and frees the memory
+  Q_INVOKABLE int replayLength() const { return replaySec_; }
+  Q_INVOKABLE double replayHeld() const { return replay_.seconds(); }
+  Q_INVOKABLE QString saveHighlight(double seconds);            // the WAV written, "" when nothing was held
+  // COUGH (streamer): held, it mutes the given strips; released, each goes back to what it was
+  Q_INVOKABLE void cough(const QVariantList& strips, bool down);
   Q_INVOKABLE void setSolo(int strip, bool on);
   Q_INVOKABLE void setName(int strip, const QString& name);
   Q_INVOKABLE void setMaster(double db);
@@ -961,7 +970,7 @@ class Engine : public QObject {
   static const EqPresetUi* factoryEqPreset(int slot); EqPresetUi userEq_[10]; void loadUserEq(); void storeUserEq() const;
   bool nullTone_ = false; void nullInputFor(am::DeviceConfig& cfg) const; void secureInputFor(am::DeviceConfig& cfg);
   QString autoStatus_ = "off"; class QFileSystemWatcher* keyWatch_ = nullptr; QTimer keyScan_;
-  QString lastRoute_; am::Runtime::ExtraSource* extra_ = nullptr; am::rec::Recorder recorder_; am::rec::Recorder padRec_; std::bitset<kStrips> armed_; QString recMsg_; double clipDb_ = -0.1; int peakHoldMs_ = 1400;
+  QString lastRoute_; am::Runtime::ExtraSource* extra_ = nullptr; am::rec::Recorder recorder_; am::rec::Recorder padRec_; ReplayTap replay_; int replaySec_ = 0; /* HIGHLIGHT REPLAY: 0 = off */ std::bitset<kStrips> armed_; QString recMsg_; double clipDb_ = -0.1; int peakHoldMs_ = 1400;
   struct MonitorUi { int source = 0; double db = 0; bool dim = false, mono = false, mute = false, sync = false; bool dual = false; int sourceB = 1; double blend = 0.5; int listen = 0; } mon_; double monOff_ = 0;   // SYNC is off by default; monOff_ = monitor - master as last set by hand
   am::measure::MonitorEqMode monEq_; int monEqTick_ = 0; void pushMonitorEq();   // the control room's EQ (AI EQ AUTO under DUAL LISTEN)   // sync: the monitor fader moves with the master fader (and back)
   int vuRef_ = -18; double vu_[kStrips] = {}; double vuMaster_ = 0;                     // VU ballistics (300 ms to 99 %), run on the UI timer

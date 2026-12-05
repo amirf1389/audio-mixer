@@ -19,6 +19,10 @@ Item {
     property int autoMarkMin: 0   // ULTIMATE: a marker every N minutes while recording (0 = off)
     property bool autoReport: true
     property var lastTracks: []
+    property int replayTick: 0
+    function micList() { const l = []; for (const p of micStrips.text.split(/[ ,;]+/)) { const n = parseInt(p); if (n >= 1 && n <= engine.licensedChannels) l.push(n - 1) } return l.length ? l : [0] }
+    function highlight() { const f = engine.saveHighlight(0); hlNote.text = f !== "" ? i18n.t("Saved: ", i18n.lang) + f : i18n.t("Nothing held yet: switch the replay on first.", i18n.lang) }
+    Shortcut { sequence: "F10"; enabled: page.visible && page.pro; onActivated: page.highlight() }
     function armedList() { const l = []; for (let i = 0; i < engine.licensedChannels; ++i) if (engine.armed(i)) l.push(i); return l }
     function arm(i, on) { if (on && engine.armedCount() >= page.trackLimit) { engine.recordMessage; armNote.text = i18n.t("This edition records up to ", i18n.lang) + page.trackLimit + i18n.t(" tracks at once", i18n.lang) + (page.ult ? "." : i18n.t(" (ULTIMATE: 100).", i18n.lang)); return } armNote.text = ""; engine.setArmed(i, on) }
     Timer { interval: Math.max(1, page.autoMarkMin) * 60000; repeat: true; running: page.ult && page.autoMarkMin > 0 && engine.recording
@@ -102,6 +106,41 @@ Item {
                             Text { text: "✕"; color: Theme.muted; font.pixelSize: 10; MouseArea { anchors.fill: parent; onClicked: proTools.removeMarker(modelData.id) } } } }
                     TextArea { objectName: "proNotesText"; Layout.fillWidth: true; Layout.preferredHeight: 70; placeholderText: i18n.t("Session notes", i18n.lang); text: proTools.notes; wrapMode: TextEdit.Wrap; onEditingFinished: proTools.notes = text }
                     Button { text: i18n.t("SAVE TO SESSION", i18n.lang); enabled: page.sessionDir !== ""; onClicked: proTools.saveTo(page.sessionDir) } } }
+            // STREAMER: COUGH, AUTO-DUCK, HIGHLIGHT REPLAY, ISOLATED VOD (PRO and above)
+            Card { title: "STREAMER"; objName: "proStreamer"
+                ColumnLayout { anchors.fill: parent; spacing: 5
+                    RowLayout { spacing: 4
+                        Text { text: i18n.t("MIC STRIPS", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
+                        TextField { id: micStrips; objectName: "proMicStrips"; text: "1"; implicitWidth: 70; font.pixelSize: 10; placeholderText: "1,2" } }
+                    Rectangle { objectName: "proCough"; Layout.fillWidth: true; height: 34; radius: 8; color: coughMa.pressed ? Theme.danger : Theme.ov(0.08)
+                        Text { anchors.centerIn: parent; text: coughMa.pressed ? i18n.t("MUTED · release to talk", i18n.lang) : i18n.t("HOLD = COUGH (mic muted)", i18n.lang); color: coughMa.pressed ? "#000" : Theme.ink; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
+                        MouseArea { id: coughMa; anchors.fill: parent; onPressed: engine.cough(page.micList(), true); onReleased: engine.cough([], false); onCanceled: engine.cough([], false) } }
+                    Button { objectName: "proDuckOn"; text: engine.duckState.on ? i18n.t("AUTO-DUCK: ON (music drops when you talk)", i18n.lang) : i18n.t("AUTO-DUCK: OFF", i18n.lang); Layout.fillWidth: true
+                        onClicked: { const l = page.micList(); const t = []; for (let i = 0; i < Math.min(engine.licensedChannels, 32); ++i) if (l.indexOf(i) < 0) t.push(i)
+                            engine.setDuck(engine.duckState.on ? { on: false } : { on: true, keyStrips: l, targetStrips: t }) } }
+                    Text { text: i18n.t("HIGHLIGHT REPLAY", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
+                    RowLayout { spacing: 3
+                        Repeater { model: [0, 30, 60, 120, 300]; delegate: Button { objectName: "proReplay" + modelData; text: modelData === 0 ? i18n.t("OFF", i18n.lang) : modelData + " s"; highlighted: engine.replayLength() === modelData; onClicked: { engine.setReplay(modelData); page.replayTick++ } } } }
+                    Button { objectName: "proSaveHighlight"; Layout.fillWidth: true; enabled: { page.replayTick; return engine.replayLength() > 0 }
+                        text: i18n.t("SAVE HIGHLIGHT (F10)", i18n.lang); onClicked: page.highlight() }
+                    Text { id: hlNote; objectName: "proHighlightNote"; color: Theme.amber; font.family: Theme.mono; font.pixelSize: 7; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+                    Button { objectName: "proVod"; Layout.fillWidth: true; enabled: !engine.recording; text: i18n.t("ISOLATED VOD: ARM MIC + EVERY SOURCE", i18n.lang)
+                        onClicked: { for (let i = 0; i < Math.min(engine.licensedChannels, page.trackLimit); ++i) if (!engine.armed(i)) page.arm(i, true) } }
+                    Text { text: i18n.t("Each armed channel records to its own WAV (the MULTITRACK RECORDER), so a VOD can be remixed without the music, and the highlight buffer keeps the last minutes of the master in memory until you save them.", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Item { Layout.fillHeight: true } } }
+            // MOTORIZED FADERS (MACKIE CONTROL)
+            Card { title: "MOTOR FADERS · MCU"; objName: "proMcu"
+                ColumnLayout { anchors.fill: parent; spacing: 5
+                    Text { text: i18n.t("A surface in Mackie Control mode (X-Touch, iCON, MCU...): pick its MIDI in and out. The motors follow scene recall and every fader move; a touched fader is never driven.", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    ComboBox { id: mcuIn; objectName: "proMcuIn"; Layout.fillWidth: true; model: net.midiInputs; textRole: "name"; displayText: currentIndex < 0 ? i18n.t("MIDI IN", i18n.lang) : currentText }
+                    ComboBox { id: mcuOutBox; objectName: "proMcuOut"; Layout.fillWidth: true; model: net.midiOutputs; textRole: "name"; displayText: currentIndex < 0 ? i18n.t("MIDI OUT (motors, lights)", i18n.lang) : currentText }
+                    RowLayout { spacing: 4
+                        Button { objectName: "proMcuConnect"; text: net.mcuOn ? i18n.t("DISCONNECT", i18n.lang) : i18n.t("CONNECT", i18n.lang); enabled: net.mcuOn || mcuIn.currentIndex >= 0
+                            onClicked: net.mcuOn ? net.openMcu("", "") : net.openMcu(net.midiInputs[mcuIn.currentIndex].id, mcuOutBox.currentIndex >= 0 ? net.midiOutputs[mcuOutBox.currentIndex].id : "") }
+                        Button { text: i18n.t("RECALL", i18n.lang); enabled: net.mcuOn; onClicked: net.mcuRecall() }
+                        Button { text: i18n.t("RESCAN", i18n.lang); onClicked: net.rescanMidi() } }
+                    Text { text: net.mcuOn ? i18n.t("On · bank ", i18n.lang) + (net.mcuBank * 8 + 1) + "-" + (net.mcuBank * 8 + 8) : i18n.t("Off", i18n.lang); color: net.mcuOn ? Theme.emerald : Theme.dim; font.family: Theme.mono; font.pixelSize: 9; font.bold: true }
+                    Item { Layout.fillHeight: true } } }
             // ULTIMATE SESSION (ULTIMATE only)
             Card { title: "ULTIMATE SESSION"; objName: "proUltimate"; ultOnly: true
                 ColumnLayout { anchors.fill: parent; spacing: 6

@@ -1,6 +1,7 @@
 #include "net/midi.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -233,4 +234,46 @@ void MidiPorts::close() { open_ = false; }
 #endif
 void MidiPorts::deliver(const std::uint8_t* p, std::size_t n) { if (open_.load()) parser_.feed(p, n, sink_); }
 
+}  // namespace am::net
+
+namespace am::net {
+// ---- MACKIE CONTROL
+namespace mcu {
+Event parse(const MidiMsg& m) {
+  Event e; const int t = m.type();
+  if (t == 0xe0) { const int ch = m.channel(); const double v = ((m.d2 << 7) | m.d1) / 16383.0; if (ch <= 7) { e.kind = Event::Fader; e.ch = ch; } else if (ch == 8) e.kind = Event::Master; else return e; e.value = v; return e; }
+  if (t != 0x90 && t != 0x80) return e;
+  const bool down = t == 0x90 && m.d2 > 0; const int n = m.d1; e.down = down;
+  if (n >= 104 && n <= 111) { e.kind = Event::Touch; e.ch = n - 104; return e; }
+  if (n == 112) { e.kind = Event::Touch; e.ch = 8; return e; }
+  if (!down) return e;   // the buttons act when pressed
+  if (n >= 8 && n <= 15) { e.kind = Event::Solo; e.ch = n - 8; } else if (n >= 16 && n <= 23) { e.kind = Event::Mute; e.ch = n - 16; } else if (n >= 24 && n <= 31) { e.kind = Event::Select; e.ch = n - 24; }
+  else if (n == 46) e.kind = Event::BankLeft; else if (n == 47) e.kind = Event::BankRight; else if (n == 48) e.kind = Event::ChanLeft; else if (n == 49) e.kind = Event::ChanRight;
+  return e;
+}
+// 0 .. 0.75 of travel: -60 .. 0 dB on a curve (and the bottom 2 % is -inf); 0.75 .. 1: 0 .. +10 dB
+double travelToDb(double t) { if (t <= 0.02) return -120.0; if (t >= 0.75) return (t - 0.75) / 0.25 * 10.0; const double x = (t - 0.02) / 0.73; return -60.0 + 60.0 * std::sqrt(x); }
+double dbToTravel(double db) { if (db <= -60.0) return db <= -100 ? 0.0 : 0.02; if (db >= 0) return 0.75 + std::min(db, 10.0) / 10.0 * 0.25; const double x = std::pow((db + 60.0) / 60.0, 2.0); return 0.02 + x * 0.73; }
+}  // namespace mcu
+
+// ---- MIDI OUT
+#if defined(_WIN32)
+std::vector<MidiPortInfo> midiOutputs() {
+  std::vector<MidiPortInfo> out; const UINT n = midiOutGetNumDevs();
+  for (UINT i = 0; i < n; ++i) { MIDIOUTCAPSA c; if (midiOutGetDevCapsA(i, &c, sizeof c) == MMSYSERR_NOERROR) out.push_back({std::to_string(i), c.szPname}); }
+  return out;
+}
+bool MidiOut::open(const std::string& id, std::string& err) {
+  close(); HMIDIOUT h = nullptr;
+  if (midiOutOpen(&h, static_cast<UINT>(std::atoi(id.c_str())), 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) { err = "the MIDI output cannot be opened (another program may hold it)"; return false; }
+  h_ = h; return true;
+}
+void MidiOut::close() { std::lock_guard<std::mutex> g(m_); if (h_) { midiOutReset(static_cast<HMIDIOUT>(h_)); midiOutClose(static_cast<HMIDIOUT>(h_)); h_ = nullptr; } }
+void MidiOut::send(std::uint8_t st, std::uint8_t d1, std::uint8_t d2) { std::lock_guard<std::mutex> g(m_); if (h_) midiOutShortMsg(static_cast<HMIDIOUT>(h_), static_cast<DWORD>(st | (d1 << 8) | (d2 << 16))); }
+#else
+std::vector<MidiPortInfo> midiOutputs() { return {}; }
+bool MidiOut::open(const std::string&, std::string& err) { err = "MIDI output is available on Windows in this build"; return false; }
+void MidiOut::close() {}
+void MidiOut::send(std::uint8_t, std::uint8_t, std::uint8_t) {}
+#endif
 }  // namespace am::net

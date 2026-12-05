@@ -46,17 +46,19 @@ class ScopeTap : public am::Runtime::Tap {
 };
 
 struct TapFanout : am::Runtime::Tap {
-  std::atomic<am::Runtime::Tap*> a{nullptr}, b{nullptr}, c{nullptr}, d{nullptr};   // a: recorder, b: scope, c: ACOUSTICS, d: RECORD PAD
+  std::atomic<am::Runtime::Tap*> a{nullptr}, b{nullptr}, c{nullptr}, d{nullptr}, e{nullptr};   // a: recorder, b: scope, c: ACOUSTICS, d: RECORD PAD, e: HIGHLIGHT REPLAY
   void onBuses(const float* const* busOut, int nBuses, const float* monL, const float* monR, std::size_t frames) override {
     if (am::Runtime::Tap* t = a.load()) t->onBuses(busOut, nBuses, monL, monR, frames);
     if (am::Runtime::Tap* t = b.load()) t->onBuses(busOut, nBuses, monL, monR, frames);
     if (am::Runtime::Tap* t = c.load()) t->onBuses(busOut, nBuses, monL, monR, frames);
     if (am::Runtime::Tap* t = d.load()) t->onBuses(busOut, nBuses, monL, monR, frames);
+    if (am::Runtime::Tap* t = e.load()) t->onBuses(busOut, nBuses, monL, monR, frames);
   }
   void onBlock(const float* const* strips, int nStrips, const float* L, const float* R, std::size_t frames, double fs) override {
     if (am::Runtime::Tap* t = a.load()) t->onBlock(strips, nStrips, L, R, frames, fs);
     if (am::Runtime::Tap* t = b.load()) t->onBlock(strips, nStrips, L, R, frames, fs);
     if (am::Runtime::Tap* t = c.load()) t->onBlock(strips, nStrips, L, R, frames, fs);
     if (am::Runtime::Tap* t = d.load()) t->onBlock(strips, nStrips, L, R, frames, fs);
+    if (am::Runtime::Tap* t = e.load()) t->onBlock(strips, nStrips, L, R, frames, fs);
   }
 };
