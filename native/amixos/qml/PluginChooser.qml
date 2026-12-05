@@ -18,7 +18,7 @@ Popup {
     // which AmF X1 effect belongs to which kind (the same table as the mixer's right-click effect list; an effect in neither is OTHER)
     property var groups: ({ "EQ / TONE": ["dyneq", "dualeq", "automiceq", "mseq", "isoeq", "wshape", "exciter", "subsynth"], "DYNAMICS": ["opto", "glue", "multiband", "maximizer", "transient", "deesser", "desquash", "peakremover", "barrier", "rider", "clean", "antifeedback", "dehiss"],
         "SATURATION / AMPS": ["analog", "drive", "tubeamp", "preamp", "postamp", "regulator", "protect", "tape", "convclip", "crusher"], "MODULATION": ["chorus", "flanger", "phaser", "tremolo", "wah", "mod", "autopan", "pitch", "doubler"],
-        "SPACE / DELAY": ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"], "SPATIAL / UTILITY": ["cinema", "iamfelement", "iamfrender", "imager", "sampler"], "I/O FRAME": ["aec", "hybrid", "logic"] })
+        "SPACE / DELAY": ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"], "SPATIAL / UTILITY": ["cinema", "iamfelement", "iamfrender", "imager", "dynwidener", "sampler"], "I/O FRAME": ["aec", "hybrid", "logic"] })
     readonly property var groupOrder: ["SPACE / DELAY", "DYNAMICS", "EQ / TONE", "SATURATION / AMPS", "MODULATION", "SPATIAL / UTILITY", "I/O FRAME", "OTHER"]
     signal picked(string kind, string name, bool builtIn)   // after the choice is in the slot (the caller opens its editor)
     signal proQ()

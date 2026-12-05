@@ -21,7 +21,7 @@ Item {
     property string fxFilter: ""
     readonly property var fxGroups: [["SPACE / DELAY", ["reverb", "hall", "room", "delay", "syncdelay", "pingpong"]], ["DYNAMICS", ["opto", "glue", "multiband", "maximizer", "transient", "deesser", "desquash", "peakremover", "barrier", "rider", "clean", "antifeedback", "dehiss"]],
         ["EQ / TONE", ["dyneq", "dualeq", "automiceq", "mseq", "isoeq", "wshape", "exciter", "subsynth"]], ["SATURATION / AMPS", ["analog", "drive", "tubeamp", "preamp", "postamp", "regulator", "protect", "tape", "convclip", "crusher"]],
-        ["MODULATION", ["chorus", "flanger", "phaser", "tremolo", "wah", "mod", "autopan", "pitch", "doubler"]], ["SPATIAL / UTILITY", ["cinema", "iamfelement", "iamfrender", "imager", "sampler"]], ["I/O FRAME", ["aec", "hybrid", "logic"]]]
+        ["MODULATION", ["chorus", "flanger", "phaser", "tremolo", "wah", "mod", "autopan", "pitch", "doubler"]], ["SPATIAL / UTILITY", ["cinema", "iamfelement", "iamfrender", "imager", "dynwidener", "sampler"]], ["I/O FRAME", ["aec", "hybrid", "logic"]]]
     readonly property var fxRows: { const rows = [], seen = {}, f = page.fxFilter, by = {}; for (let i = 0; i < catalog.length; ++i) by[catalog[i].kind] = catalog[i]
         const want = function (c) { return f === "" || String(c.name).toLowerCase().indexOf(f) >= 0 || String(i18n.t(c.name, i18n.lang)).toLowerCase().indexOf(f) >= 0 || c.kind.indexOf(f) >= 0 }
         for (let g = 0; g < fxGroups.length; ++g) { const items = []; for (const k of fxGroups[g][1]) { const c = by[k]; if (c) { seen[k] = true; if (want(c)) items.push({ kind: c.kind, name: c.name }) } }

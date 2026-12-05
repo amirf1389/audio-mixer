@@ -2,6 +2,26 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.9",
+   "date": "2026-12-05",
+   "title": "1.27.3.9: streamer tools, highlight replay, motor faders, Dynamic M/S Widener",
+   "items": [
+    "NEW · PRO TOOLS > STREAMER: hold-to-talk COUGH button for your mic strips, AUTO-DUCK in one press (music drops while you speak), ISOLATED VOD (every source to its own WAV)",
+    "NEW · HIGHLIGHT REPLAY: the last 30 s to 5 min of the master kept in memory; SAVE HIGHLIGHT (or F10) writes it to recordings/highlights",
+    "NEW · MOTOR FADERS · MCU: Mackie Control surfaces (X-Touch, iCON, MCU): faders move the strips in banks of 8 and the motors follow scene recall and every fader move; a touched fader is never driven; mute and solo lights follow",
+    "NEW · DYNAMIC M/S WIDENER effect: width that eases back when the centre leads, mono bass below a set frequency, and a correlation guard that keeps the mix mono-safe"
+   ]
+  },
+  {
+   "version": "1.27.3.8",
+   "date": "2026-12-05",
+   "title": "1.27.3.8: Bluetooth without echo or feedback",
+   "items": [
+    "FIX · with a Bluetooth output the console opens no live microphone by itself: Bluetooth plays 150-300 ms late, so a mic came back as a delayed echo and fed back through a Bluetooth speaker (INPUT: MIC still opens it, with a warning)",
+    "FIX · a Bluetooth headset starts in its music profile first; its hands-free microphone (narrow, noisy sound) is opened only when INPUT: MIC is pressed"
+   ]
+  },
+  {
    "version": "1.27.3.7",
    "date": "2026-12-05",
    "title": "1.27.3.7: PRO TOOLS for ULTIMATE, extend channels in the recorder",

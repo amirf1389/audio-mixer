@@ -27,6 +27,12 @@
 #include "fx/presets.hpp"
 #include <QFileSystemWatcher>
 static bool looksBluetooth(const QString& n);
+// the output a start would use (the device named, or the system's default output) is Bluetooth
+bool Engine::outIsBluetooth(const QString& outDevice) const {
+  for (const QVariant& v : devices_) { const QVariantMap m = v.toMap(); if (m["outChannels"].toInt() <= 0) continue;
+    const bool hit = outDevice.isEmpty() ? m["defaultOut"].toBool() : m["id"].toString() == outDevice;
+    if (hit && (m["kind"].toString() == "bluetooth" || m["bluetooth"].toBool())) return true; }
+  return false; }
 #include <QRegularExpression>
 #include <QSet>
 #include "audiomixer/apo_info.hpp"
@@ -41,6 +47,7 @@ static const am::sysopt::CpuInfo& cpuOnce();
 #include <QGuiApplication>
 #include <QTimer>
 #include <QDir>
+#include <map>
 #include <QStandardPaths>
 
 #include <QJsonArray>
@@ -288,6 +295,13 @@ bool Engine::open(const QString& backend, const QString& inDevice, const QString
     if (ik == "headset" || ik == "bluetooth" || (inDevice.isEmpty() && (ok == "headphones" || ok == "headset" || ok == "bluetooth"))) {
       inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("WASAPI: the headset's microphone is kept off. Outputs only."); }
   }
+  // BLUETOOTH OUTPUT: NO LIVE MICROPHONE. Bluetooth plays 150-300 ms late, so a microphone heard through it comes back as a delayed echo,
+  // and from a Bluetooth speaker it loops back into the microphone (the howl and noise of feedback). With a Bluetooth output the console
+  // opens no microphone unless INPUT: MIC was pressed (then it warns); computer sound and app sound are not microphones and still open.
+  if (inCh > 0 && backend != "asio" && outIsBluetooth(outDevice) && isMicrophoneInput(inDev)) {
+    if (!askedMic_) { inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("BLUETOOTH OUTPUT: no live microphone (Bluetooth plays 150-300 ms late, so a mic comes back as an echo and feeds back). Outputs only. For a live mic use wired headphones, or press INPUT: MIC to open it anyway."); }
+    else micOffNote_ = QStringLiteral("BLUETOOTH OUTPUT with a live microphone: expect a 150-300 ms echo, and feedback from a speaker. Wired headphones avoid both.");
+  }
   if (privacyOff_ && inCh > 0 && backend != "asio" && isMicrophoneInput(inDev)) { inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("The microphone is switched off in Windows privacy, so the console opens none (outputs only). It comes back by itself when Windows allows it again."); }
   if (micAccessOff() && inCh > 0 && backend != "asio" && isMicrophoneInput(inDev)) { inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("MIC ACCESS OFF: no microphone is opened on Windows audio. Outputs only."); }
   rt_ = std::make_unique<am::Runtime>(kStrips);
@@ -344,6 +358,7 @@ void Engine::pushAll() {
   pushMasterLevel(); rt_->setLimiter(limiterOnNow(), ceilingNow(), masterRel_);
   rt_->setMonitor(mon_.source, mon_.db, mon_.dim, mon_.mono, mon_.mute); rt_->setMonitorDual(mon_.dual, mon_.sourceB, mon_.blend, mon_.listen); pushMonitorEq(); rt_->setClipDb(clipDb_); rt_->setPeakHoldMs(peakHoldMs_); rt_->setWidth(width_);
   scope_.setSampleRate(rt_->sampleRate()); rt_->setTap(&taps_);
+  if (replaySec_ > 0) { taps_.e.store(nullptr); replay_.prepare(replaySec_, rt_->sampleRate()); taps_.e.store(&replay_); }   // the replay buffer follows the new sample rate
   for (int k = 0; k < kBuses; ++k) makeBusFx(k);
   for (int i = 0; i < kStrips; ++i) rebuildInserts(i);
   for (int i = 0; i < kStrips; ++i) rt_->setInputRoute(i, inRoute_[i]);
@@ -868,7 +883,10 @@ bool Engine::openBluetooth(const QString& backend, const QString& inId, const QS
   const QVariantMap out = find(backend, outId); if (out.isEmpty()) { btNote_ = QStringLiteral("That Bluetooth output is not in the list any more: RESCAN (is it still connected?)"); status_ = btNote_; emit stateChanged(); return false; }
   const double own = out["defaultRate"].toDouble() > 8000 ? out["defaultRate"].toDouble() : 48000.0; const int fr = std::max(512, frames); const bool wantIn = inId != "-" && !inId.isEmpty();
   struct Try { QString backend, in, out; double rate; QString what; }; QList<Try> tries;
-  tries.append({backend, wantIn ? inId : QStringLiteral("-"), outId, own, QStringLiteral("at the device's own rate")});
+  // the music profile first: opening a Bluetooth headset's microphone switches it to the hands-free profile (narrow, noisy, late sound),
+  // so its microphone is tried only after the clean output, and only when INPUT: MIC was pressed
+  if (wantIn && !askedMic_) tries.append({backend, QStringLiteral("-"), outId, own, QStringLiteral("music profile, no hands-free microphone")});
+  tries.append({backend, wantIn && askedMic_ ? inId : QStringLiteral("-"), outId, own, QStringLiteral("at the device's own rate")});
   if (own != 48000) tries.append({backend, wantIn ? inId : QStringLiteral("-"), outId, 48000, QStringLiteral("at 48 kHz")});
   if (wantIn) tries.append({backend, QStringLiteral("-"), outId, own, QStringLiteral("without the hands-free microphone (opening it and the music profile together was refused)")});
   const QString other = backend == "dsound" ? QStringLiteral("wasapi") : QStringLiteral("dsound"); QString stem = out["name"].toString(); const int par = stem.indexOf('('); if (par >= 0) stem = stem.mid(par + 1).remove(')').trimmed();
@@ -2482,4 +2500,23 @@ QString Engine::setupSystem(const QString& layout, const QString& sub, double xo
   const int have = running() ? deviceOutputs() : 0;
   return QStringLiteral("%1 outputs set up (%2%3, crossover %4 Hz)%5").arg(n).arg(layout == "3way" ? "3-way" : layout == "2way" ? "2-way" : "full range").arg(hasSub ? QStringLiteral(" + %1 sub").arg(sub) : QString()).arg(x, 0, 'f', 0)
          .arg(have > 0 && have < n ? QStringLiteral(": this sound card has only %1 outputs, connect one with %2 or more").arg(have).arg(n) : QString());
+}
+
+// ---- HIGHLIGHT REPLAY and COUGH (streamer tools)
+bool Engine::setReplay(int seconds) {
+  taps_.e.store(nullptr);
+  if (seconds <= 0) { replaySec_ = 0; replay_.release(); return true; }
+  replaySec_ = std::clamp(seconds, 30, 300);
+  replay_.prepare(replaySec_, rt_ ? rt_->sampleRate() : 48000.0); taps_.e.store(&replay_); return true;
+}
+QString Engine::saveHighlight(double seconds) {
+  if (replaySec_ <= 0) return QString();
+  const QString path = replay_.save(QDir(recordFolder()).filePath(QStringLiteral("highlights")), seconds);
+  if (!path.isEmpty()) { recMsg_ = QStringLiteral("Highlight saved: %1").arg(path); emit recordChanged(); }
+  return path;
+}
+void Engine::cough(const QVariantList& strips, bool down) {
+  static std::map<int, bool> held;   // the strips' mute before COUGH went down
+  if (down) { for (const QVariant& v : strips) { const int s = v.toInt(); if (s < 0 || s >= kStrips || held.count(s)) continue; held[s] = strips_[static_cast<std::size_t>(s)].mute; setMute(s, true); } }
+  else { for (const auto& [s, was] : held) setMute(s, was); held.clear(); }
 }

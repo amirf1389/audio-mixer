@@ -81,6 +81,35 @@ void Imager::process(float* L, float* R, std::size_t n) {
   }
 }
 
+// ---------------------------------------------------------------- DYNAMIC M/S WIDENER
+namespace { const Multi::Def kDw[] = {{"width", "WIDTH", 0.7}, {"dynamic", "DYNAMIC", 0.5}, {"monobass", "MONO BASS", 0.4}, {"safe", "SAFE", 1.0}, {"output", "OUTPUT", 0.5}};
+double dwX(double v) { return 40 * std::pow(10.0, v); } }
+DynWidener::DynWidener(double fs) : Multi(fs, kDw, 5) { reset(); }
+std::string DynWidener::text(const std::string& id, double v) const { v = clamp01(v); const int i = index(id); if (i == 2) return hz(dwX(v)); if (i == 4) return fmt("%+.1f dB", (v - 0.5) * 24);
+  if (i == 3) return v < 0.5 ? "OFF" : "ON"; return fmt("%.0f %%", v * (i == 0 ? 200 : 100)); }
+void DynWidener::reset() { lp_.clear(); em_ = es_ = lr_ = ll_ = rr_ = 0; g_ = 1; corr_ = 1.0; dirty_ = true; }
+void DynWidener::design() { lp_.design(Biquad::LowPass, fs_, dwX(k_[2]), 0.707, 0); }
+void DynWidener::process(float* L, float* R, std::size_t n) {
+  if (bypass_.load()) return;
+  if (dirty_.exchange(false)) design();
+  const double width = k_[0] * 2, dyn = k_[1], out = lin((k_[4] - 0.5) * 24), wet = mix_.load(); const bool safe = k_[3] >= 0.5;
+  const double ea = 1 - std::exp(-1.0 / (0.010 * fs_)), er = 1 - std::exp(-1.0 / (0.250 * fs_)), cc = 1 - std::exp(-1.0 / (0.300 * fs_)), gs = 1 - std::exp(-1.0 / (0.050 * fs_));
+  for (std::size_t i = 0; i < n; ++i) {
+    const double m = 0.5 * (L[i] + R[i]), s = 0.5 * (L[i] - R[i]), sl = lp_.run(static_cast<float>(s)), sh = s - sl;
+    const double m2 = m * m, s2 = sh * sh; em_ += (m2 > em_ ? ea : er) * (m2 - em_); es_ += (s2 > es_ ? ea : er) * (s2 - es_);
+    // how much the middle leads: 0 = sides as loud as the middle, 1 = the middle 20 dB over the sides
+    const double lead = std::clamp(10 * std::log10((em_ + 1e-12) / (es_ + 1e-12)) / 20.0, 0.0, 1.0);
+    double w = 1 + (width - 1) * (1 - dyn * lead);   // the widening, eased back while the middle leads
+    if (safe && corr_.load(std::memory_order_relaxed) < 0) w = std::min(w, 1.0 + corr_.load(std::memory_order_relaxed));   // narrower as the correlation goes negative
+    g_ += gs * (w - g_);
+    const double side = sh * g_;   // below MONO BASS the sides are left out: the low end stays mono
+    const double l = (m + side) * out, r = (m - side) * out;
+    ll_ += cc * (l * l - ll_); rr_ += cc * (r * r - rr_); lr_ += cc * (l * r - lr_);
+    if ((i & 63) == 0) corr_.store(lr_ / std::sqrt(ll_ * rr_ + 1e-18), std::memory_order_relaxed);
+    L[i] = static_cast<float>(L[i] + (l - L[i]) * wet); R[i] = static_cast<float>(R[i] + (r - R[i]) * wet);
+  }
+}
+
 // ---------------------------------------------------------------- AUTO PAN
 namespace { const Multi::Def kAp[] = {{"rate", "RATE", 0.4}, {"depth", "DEPTH", 0.7}, {"shape", "SHAPE", 0.0}}; double apRate(double v) { return 0.05 * std::pow(200.0, v); } }
 AutoPan::AutoPan(double fs) : Multi(fs, kAp, 3) { reset(); }

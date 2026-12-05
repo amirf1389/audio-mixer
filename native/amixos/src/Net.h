@@ -116,6 +116,16 @@ class Net : public QObject {
   Q_INVOKABLE void cancelLearn() { map_.learn(am::net::MidiAction::None, 0); emit statsChanged(); }
   Q_INVOKABLE void clearLearned();
   Q_INVOKABLE void midiIn(int status, int d1, int d2);   // one message, as if it had arrived (also used by the smoke test)
+  // MOTORIZED FADERS (MACKIE CONTROL): a surface in MCU mode on a MIDI input + output pair. Its faders move the strips of the bank shown
+  // (8 at a time; BANK / CHANNEL buttons move it), the master fader the master; and the motors follow the console: a scene recall, an
+  // automation pass, a fader moved with the mouse or from a phone. A fader being touched is never driven (the touch strip), so a hand on
+  // it always wins. MUTE / SOLO lights follow too.
+  Q_PROPERTY(QVariantList midiOutputs READ midiOutputs NOTIFY changed)
+  Q_PROPERTY(bool mcuOn READ mcuOn NOTIFY changed)
+  Q_PROPERTY(int mcuBank READ mcuBank NOTIFY statsChanged)
+  QVariantList midiOutputs() const; bool mcuOn() const { return mcuOn_; } int mcuBank() const { return mcuBank_; }
+  Q_INVOKABLE bool openMcu(const QString& inId, const QString& outId);   // both "" switches it off
+  Q_INVOKABLE void mcuRecall() { for (auto& v : mcuSent_) v = -1; mcuMasterSent_ = -1; for (auto& v : mcuLight_) v = -1; }   // every motor and light sent again
  signals:
   void changed();
   void statsChanged();
@@ -133,5 +143,7 @@ class Net : public QObject {
   void fail(const QString& m) { msg_ = m; emit changed(); }
   am::net::MidiSink sink();
   Engine* engine_; QSettings s_; am::net::Sender tx_; am::net::Receiver rx_; am::net::Discovery disc_; am::net::PtpMonitor ptp_; am::net::RtpMidi rtpMidi_; am::net::MidiPorts ports_; am::net::MidiMap map_;
+  bool mcuOn_ = false; int mcuBank_ = 0; bool mcuTouch_[9] = {}; int mcuSent_[8] = {-1, -1, -1, -1, -1, -1, -1, -1}; int mcuMasterSent_ = -1; int mcuLight_[16];
+  am::net::MidiOut mcuOut_; QTimer mcuTimer_; void mcuIn(const am::net::MidiMsg& m); void mcuFeedback();
   am::Runtime* rt_ = nullptr; double rate_ = 0; bool txWanted_ = false; QTimer timer_; QString msg_, midiLast_; int midiCount_ = 0; QList<int> patched_;
 };
