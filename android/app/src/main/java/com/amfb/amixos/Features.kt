@@ -14,7 +14,7 @@ object Features {
 
     val all: List<Feature> = listOf(
         Feature("mixer", R.string.feat_mixer, R.string.feat_mixer_sub, tiles = listOf("RemoteActivity", "Scenes"), locked = true),
-        Feature("phone", R.string.feat_phone, R.string.feat_phone_sub, tiles = listOf("LocalMixerActivity"), app = App.CONSOLE),
+        Feature("phone", R.string.feat_phone, R.string.feat_phone_sub, tiles = listOf("LocalMixerActivity"), locked = true, app = App.STANDALONE),   // 1.27.3.6: not in AmF X1 (the phone mixer is the AmF X1 Mixer app)
         Feature("dca", R.string.feat_dca, R.string.feat_dca_sub, app = App.CONSOLE),
         Feature("sends", R.string.feat_sends, R.string.feat_sends_sub, app = App.CONSOLE),
         Feature("eq", R.string.feat_eq, R.string.feat_eq_sub, tiles = listOf("EqActivity", "RtaEqActivity"), app = App.CONSOLE),
@@ -32,7 +32,7 @@ object Features {
     )
     fun byId(id: String): Feature? = all.firstOrNull { it.id == id }
     /** the parts that belong to this app (AmF X1 or AmF X1 Mixer) */
-    fun forApp(standalone: Boolean): List<Feature> = all.filter { it.app == App.BOTH || it.app == (if (standalone) App.STANDALONE else App.CONSOLE) }
+    fun forApp(standalone: Boolean): List<Feature> = all.filter { it.id != "phone" } .filter { it.app == App.BOTH || it.app == (if (standalone) App.STANDALONE else App.CONSOLE) }
 
     private fun prefs(c: Context): SharedPreferences = Prefs.remote(c)
     fun isOn(p: SharedPreferences, id: String): Boolean { val f = byId(id) ?: return true; return f.locked || p.getBoolean("feat_$id", f.default) }

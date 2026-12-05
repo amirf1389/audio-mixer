@@ -205,7 +205,7 @@ class LocalMixerActivity : FitActivity() {
         body.removeAllViews(); meters.clear(); fxBtns.clear(); faders.clear(); infoViews.clear()
         val modeBar = Nav.modeBar(this, true)   // DUAL MODE: THIS PHONE | CONSOLE (upright: on top; on its side: in SETUP, so the faders get the height)
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(this).apply { text = getString(R.string.home_phone); setTextColor(accent); textSize = 14f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+        head.addView(TextView(this).apply { text = if (Nav.standalone(this@LocalMixerActivity)) "AmF X1 MIXER" else getString(R.string.home_phone); setTextColor(accent); textSize = 14f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
         startBtn = PadButton(this, getString(if (loop == null) R.string.start else R.string.stop), ConsoleUi.GREEN, 14f).apply { on = loop != null; layoutParams = LinearLayout.LayoutParams(300, 96); setOnClickListener { if (loop == null) startAudio() else stopAudio() } }
         recBtn = PadButton(this, getString(if (recWriter != null) R.string.lm_rec_stop else R.string.lm_rec), ConsoleUi.RED, 14f).apply { on = recWriter != null; layoutParams = LinearLayout.LayoutParams(220, 96).apply { setMargins(0, 0, 12, 0) }; setOnClickListener { toggleRec() } }
         // THREE SECTIONS, one at a time, so the faders get the whole screen: FADERS (the desk), MEDIA (the decks and the picture of a video)
@@ -790,7 +790,7 @@ class LocalMixerActivity : FitActivity() {
     }
     private var miniPane: android.widget.FrameLayout? = null; private var miniWeb: android.webkit.WebView? = null; private var faderSection: View? = null
     /** the mini player's height upright: 16:9 of the width, never more than a quarter of the screen (the faders keep the rest) */
-    private fun miniHeight() = minOf(resources.displayMetrics.widthPixels * 9 / 16 + 120, (resources.displayMetrics.heightPixels * 0.42).toInt())
+    private fun miniHeight() = minOf(resources.displayMetrics.widthPixels * 9 / 16 + 120, (resources.displayMetrics.heightPixels * 0.30).toInt())   // upright: the faders keep most of the height
     private fun miniOn() = prefs().getBoolean("miniPlayer", true) && StreamPlayerActivity.lastEmbed(this) != null
     /** shows or hides the mini player above the faders: on when switched on and the PLAYERS tab has a link */
     private fun showMini() {

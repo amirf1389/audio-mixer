@@ -64,7 +64,7 @@ class SettingsActivity : FitActivity() {
             confirm(getString(R.string.set_forget_q)) { r.edit().remove("host").remove("token").apply(); recreate() } }
 
         section(getString(R.string.set_mixer))
-        toggle(r, "startPhoneMixer", false, getString(R.string.set_start_phone_mixer), getString(R.string.set_start_phone_mixer_sub))
+        if (false) toggle(r, "startPhoneMixer", false, getString(R.string.set_start_phone_mixer), getString(R.string.set_start_phone_mixer_sub))
         choice(r, "stripCount", 32, listOf(8, 16, 32), getString(R.string.set_strips)) { "$it" }
         toggle(r, "showPan", true, getString(R.string.set_pan), null)
         toggle(r, "showTone", true, getString(R.string.set_tone), null)
