@@ -2,6 +2,15 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.10",
+   "date": "2026-12-05",
+   "title": "1.27.3.10: no echo from COMPUTER SOUND, the real version in Windows",
+   "items": [
+    "FIX · COMPUTER SOUND is not opened when the console's output is the device the apps already play on (Windows' default output): every app was heard twice, the copy late (an echo, worst on Bluetooth). Pick another output for the console to use it",
+    "FIX · amixos.exe carries its real version (Windows Apps, file properties showed 1.27.1.0)"
+   ]
+  },
+  {
    "version": "1.27.3.9",
    "date": "2026-12-05",
    "title": "1.27.3.9: streamer tools, highlight replay, motor faders, Dynamic M/S Widener",
