@@ -321,7 +321,11 @@ class LocalMixerActivity : FitActivity() {
                 layoutParams = if (land) LinearLayout.LayoutParams(videoW(), LinearLayout.LayoutParams.MATCH_PARENT).apply { setMargins(0, 0, 8, 0) }
                     else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, miniHeight()).apply { setMargins(0, 0, 0, 8) } }
             fadersView.addView(miniPane); desk.layoutParams = if (land) LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f) else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            fadersView.addView(desk); body.addView(fadersView, idx); faderSection = fadersView
+            fadersView.addView(desk); body.addView(fadersView, idx)
+            // PLAY ON THE MIX PAGE: the phone's now-playing card above the video and faders (see MixMedia)
+            val mediaCard = MixMedia.card(this, { appsAudio() }, { AppCapture.running }).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) } }
+            val faderAll = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "secFadersAll"; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }
+            body.removeView(fadersView); faderAll.addView(mediaCard); faderAll.addView(fadersView); body.addView(faderAll, idx); faderSection = faderAll
             showMini()
         } else faderSection = desk
         // THE PLAYER BAR: the song player in the row right above the faders (play / pause, the title, where it is in the song, LOAD), so a song is
