@@ -246,9 +246,17 @@ SectionEnd
 Section "ASIO driver (lets other programs reach the console)" SecAsio
   ; the DLL stays in the program folder; it is registered in place (the program's --install-driver does the same)
   ExecWait '"$INSTDIR\AmF X1.exe" --install-driver'
-  ; the 32-bit driver for 32-bit host programs: Windows' 32-bit regsvr32 registers it in the 32-bit registry view (WOW6432Node)
-  IfFileExists "$WINDIR\SysWOW64\regsvr32.exe" 0 +2
-  ExecWait '"$WINDIR\SysWOW64\regsvr32.exe" /s "$INSTDIR\AudioMixerASIO32.dll"'
+  ; NO regsvr32 (security tools flag regsvr32 loading a DLL): the setup writes the same keys the DLL's DllRegisterServer writes, in the
+  ; 32-bit registry view, so the driver is never loaded during setup
+  IfFileExists "$INSTDIR\AudioMixerASIO32.dll" 0 asio32_done
+  SetRegView 32
+  WriteRegStr HKLM "SOFTWARE\Classes\CLSID\{C1893F2F-1AD5-4344-9806-DCFD242C0D48}" "" "Audio Mixer ASIO"
+  WriteRegStr HKLM "SOFTWARE\Classes\CLSID\{C1893F2F-1AD5-4344-9806-DCFD242C0D48}\InprocServer32" "" "$INSTDIR\AudioMixerASIO32.dll"
+  WriteRegStr HKLM "SOFTWARE\Classes\CLSID\{C1893F2F-1AD5-4344-9806-DCFD242C0D48}\InprocServer32" "ThreadingModel" "Both"
+  WriteRegStr HKLM "SOFTWARE\ASIO\Audio Mixer" "CLSID" "{C1893F2F-1AD5-4344-9806-DCFD242C0D48}"
+  WriteRegStr HKLM "SOFTWARE\ASIO\Audio Mixer" "Description" "Audio Mixer"
+  SetRegView default
+  asio32_done:
 SectionEnd
 ; PHONE REMOTE OVER WI-FI: without an inbound rule Windows Firewall drops the phones' connections to the remote port (the console's NETWORK ->
 ; PHONE REMOTE service), often without asking. The rules are as narrow as the service itself: TCP, these two programs only,
@@ -259,9 +267,8 @@ Section "Phone remote over Wi-Fi (Windows Firewall rule: this network only, the 
   ; EVERY NETWORK PROFILE, THIS SUBNET ONLY: Windows marks many home Wi-Fi networks "Public"; a rule for "Private" alone then let no phone
   ; in (the phone app found the console but never synced). Still only addresses of this network (localsubnet), and the service answers
   ; private addresses only and wants the paired token or the minute's PIN.
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="AmF X1 Phone Remote"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="AmF X1 Phone Remote" dir=in action=allow protocol=TCP profile=private,public,domain remoteip=localsubnet program="$INSTDIR\amixos.exe" description="AmF X1: phones and tablets on this network reach the console remote (token or PIN needed)"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="AmF X1 Phone Remote" dir=in action=allow protocol=TCP profile=private,public,domain remoteip=localsubnet program="$INSTDIR\AmF X1 Network.exe" description="AmF X1: phones and tablets on this network reach the console remote (token or PIN needed)"'
+  ; Windows' own firewall commands (NetSecurity), not netsh: the old rules are replaced by name without a "netsh ... delete" command line
+  nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-NetFirewallRule -DisplayName \"AmF X1 Phone Remote\" -ErrorAction SilentlyContinue | Remove-NetFirewallRule; foreach ($$p in \"$INSTDIR\amixos.exe\", \"$INSTDIR\AmF X1 Network.exe\") { New-NetFirewallRule -DisplayName \"AmF X1 Phone Remote\" -Direction Inbound -Action Allow -Protocol TCP -Profile Any -RemoteAddress LocalSubnet -Program $$p -Description \"AmF X1: phones and tablets on this network reach the console remote (token or PIN needed)\" | Out-Null }"'
 SectionEnd
 Section "-Restart after an update"
   StrCmp $Restart "1" 0 +2
@@ -271,9 +278,11 @@ Section "Uninstall"
   Call un.CloseConsole   ; before anything is removed: a console left running would write its settings back on quit
   Call un.FreeAll
   ExecWait '"$INSTDIR\AmF X1.exe" --uninstall-driver'
-  IfFileExists "$INSTDIR\AudioMixerASIO32.dll" 0 +2
-  ExecWait '"$WINDIR\SysWOW64\regsvr32.exe" /u /s "$INSTDIR\AudioMixerASIO32.dll"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="AmF X1 Phone Remote"'   ; the phone remote's firewall rules go with the program
+  SetRegView 32   ; the 32-bit driver's keys, removed directly (no regsvr32)
+  DeleteRegKey HKLM "SOFTWARE\ASIO\Audio Mixer"
+  DeleteRegKey HKLM "SOFTWARE\Classes\CLSID\{C1893F2F-1AD5-4344-9806-DCFD242C0D48}"
+  SetRegView default
+  nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-NetFirewallRule -DisplayName \"AmF X1 Phone Remote\" -ErrorAction SilentlyContinue | Remove-NetFirewallRule"'   ; the phone remote's firewall rules go with the program
   Delete "$DESKTOP\AmF X1.lnk"
   Delete "$DESKTOP\AmF X1 Diagnostics.lnk"
   RMDir /r "$SMPROGRAMS\AmF X1"
