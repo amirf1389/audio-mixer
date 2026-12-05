@@ -27,6 +27,11 @@
 #include "fx/presets.hpp"
 #include <QFileSystemWatcher>
 static bool looksBluetooth(const QString& n);
+// the output a start would use is the system's default output (named, or left empty)
+bool Engine::outIsSystemDefault(const QString& outDevice) const {
+  if (outDevice.isEmpty()) return true;
+  for (const QVariant& v : devices_) { const QVariantMap m = v.toMap(); if (m["backend"].toString() == "wasapi" && m["id"].toString() == outDevice) return m["defaultOut"].toBool(); }
+  return false; }
 // the output a start would use (the device named, or the system's default output) is Bluetooth
 bool Engine::outIsBluetooth(const QString& outDevice) const {
   for (const QVariant& v : devices_) { const QVariantMap m = v.toMap(); if (m["outChannels"].toInt() <= 0) continue;
@@ -295,6 +300,13 @@ bool Engine::open(const QString& backend, const QString& inDevice, const QString
     if (ik == "headset" || ik == "bluetooth" || (inDevice.isEmpty() && (ok == "headphones" || ok == "headset" || ok == "bluetooth"))) {
       inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("WASAPI: the headset's microphone is kept off. Outputs only."); }
   }
+  // COMPUTER SOUND ON THE SAME DEVICE THE APPS PLAY ON: the apps' own sound already reaches that output, so AmF X1's copy of it plays a
+  // second time, late (a few ms on a cable, 150-300 ms on Bluetooth): an echo that sounds like feedback. With the Windows default output
+  // (where the apps play) as the console's output, COMPUTER SOUND is not opened: pick another output for the console (speakers, an
+  // interface, a virtual cable), or set Windows' default output to another device. APP SOUND of one app is not touched.
+  if (inCh > 0 && backend == "wasapi" && inDev == QStringLiteral("loopback:system") && outIsSystemDefault(outDevice)) {
+    inCh = 0; inDev.clear();
+    micOffNote_ = QStringLiteral("COMPUTER SOUND is off: the console's output is the same device the apps already play on, so every app would be heard twice (an echo). Pick another output for the console, or another default output in Windows."); }
   // BLUETOOTH OUTPUT: NO LIVE MICROPHONE. Bluetooth plays 150-300 ms late, so a microphone heard through it comes back as a delayed echo,
   // and from a Bluetooth speaker it loops back into the microphone (the howl and noise of feedback). With a Bluetooth output the console
   // opens no microphone unless INPUT: MIC was pressed (then it warns); computer sound and app sound are not microphones and still open.

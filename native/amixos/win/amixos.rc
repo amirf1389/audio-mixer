@@ -1,10 +1,15 @@
 // Version information and manifest of amixos.exe, the AmF X1 console (Windows). Same company / product data as AmF X1.exe (install/windows/amfx1.rc).
 #include <winver.h>
+#include "amixos_version.h"   /* written by CMake from version.txt, so Windows shows the real version (Apps, file properties) */
+#ifndef AMIX_VER_COMMA
+#define AMIX_VER_COMMA 0,0,0,0
+#define AMIX_VER_STR "0.0.0.0"
+#endif
 IDI_ICON1 ICON "amfx1.ico"   // the mixer logo: the program file, the task bar, the shortcuts
 1 24 "amixos.manifest"
 1 VERSIONINFO
- FILEVERSION 1,27,1,0
- PRODUCTVERSION 1,27,1,0
+ FILEVERSION AMIX_VER_COMMA
+ PRODUCTVERSION AMIX_VER_COMMA
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -15,8 +20,8 @@ BEGIN
       VALUE "CompanyName", "AMFB Audio"
       VALUE "ProductName", "AmF X1"
       VALUE "FileDescription", "AmF X1 console by AMFB Audio"
-      VALUE "FileVersion", "1.27.1.0"
-      VALUE "ProductVersion", "1.27.1.0"
+      VALUE "FileVersion", AMIX_VER_STR
+      VALUE "ProductVersion", AMIX_VER_STR
       VALUE "InternalName", "amixos"
       VALUE "OriginalFilename", "amixos.exe"
       VALUE "LegalCopyright", "Copyright AMFB Audio. Licensed under the MIT License."

@@ -219,7 +219,8 @@ class Engine : public QObject {
   Q_INVOKABLE void checkHotplug();                                 // one poll now
   // BLUETOOTH START that does not give up at the first refusal: the endpoint's own sample rate, then without the hands-free microphone (opening
   // it drops a headset to phone quality or fails outright), then the same device on the other Windows path (DirectSound <-> WASAPI shared).
-  bool outIsBluetooth(const QString& outDevice) const;   // the start's output (named, or the default) is a Bluetooth device
+  bool outIsBluetooth(const QString& outDevice) const;
+  bool outIsSystemDefault(const QString& outDevice) const;   // the start's output is where Windows plays the apps   // the start's output (named, or the default) is a Bluetooth device
   Q_INVOKABLE bool openBluetooth(const QString& backend, const QString& inId, const QString& outId, int frames);
   Q_INVOKABLE QString bluetoothNote() const { return btNote_; }
   Q_INVOKABLE bool open(const QString& backend, const QString& inDevice, const QString& outDevice, double sampleRate, int frames, int inChannels, int outChannels);
