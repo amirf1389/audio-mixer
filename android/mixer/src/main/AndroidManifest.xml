@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />   <!-- AUTO UPDATES: Android asks the user to confirm every install -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>   <!-- PLAY: the music apps' own launch intents (text names only) -->
-        <package android:name="com.aspiro.tidal" /><package android:name="com.spotify.music" /><package android:name="deezer.android.app" />
+        <package android:name="com.aspiro.tidal" /><package android:name="com.spotify.music" /><package android:name="deezer.android.app" /><package android:name="com.apple.android.music" /><package android:name="com.google.android.apps.youtube.music" />
     </queries>
     <application android:resizeableActivity="true" android:label="AmF X1 Mixer" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false" android:theme="@style/Theme.AmFX1" android:supportsRtl="true" android:networkSecurityConfig="@xml/network_security_config">
         <activity android:name=".LocalMixerActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:exported="true">
@@ -26,6 +26,7 @@
         <activity android:name=".MediaActivity" android:exported="false" />
         <!-- SPOTIFY: search (sign in with Spotify, PKCE, no scopes) and play in the embedded player; the sign-in returns over https to the
              portal's /spotify-callback, a verified App Link (the portal's /.well-known/assetlinks.json) that opens straight here -->
+        <activity android:name=".MusicFindActivity" android:exported="false" />
         <activity android:name=".SpotifyActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".SpotifyCallbackActivity" android:exported="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
