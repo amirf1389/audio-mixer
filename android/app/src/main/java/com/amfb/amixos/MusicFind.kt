@@ -74,3 +74,43 @@ class MusicFindActivity : Activity() {
         setContentView(root)
     }
 }
+
+/** FIND MUSIC on the MIX page (1.27.3.18): simple, like google.com. One box, a service chooser (Any / Spotify / Apple Music / TIDAL /
+ *  Deezer / YouTube Music) and SEARCH, which opens a Google search for the song on that service. No sign-in, no API, nothing stored but
+ *  the last search. */
+object GoogleFind {
+    fun url(q: String, service: String?): Uri {
+        val site = when (service) { "spotify" -> "open.spotify.com"; "apple" -> "music.apple.com"; "tidal" -> "tidal.com"; "deezer" -> "deezer.com"; "ytm" -> "music.youtube.com"; else -> null }
+        return Uri.parse("https://www.google.com/search?q=" + Uri.encode(q.trim() + (site?.let { " site:$it" } ?: "")))
+    }
+}
+
+class MusicPanel(private val a: Activity, @Suppress("UNUSED_PARAMETER") onPlayed: () -> Unit) {
+    private val d = a.resources.displayMetrics.density; private fun px(v: Int) = (v * d).toInt()
+    private val choices = listOf("any" to "Google") + MusicFind.services.map { it.id to it.name }
+    private val q = EditText(a).apply { hint = a.getString(R.string.mf_hint); setSingleLine(); imeOptions = EditorInfo.IME_ACTION_SEARCH; contentDescription = "mfQuery"
+        setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#C2C7CF")); setText(Prefs.local(a).getString("mfLast", "")) }
+    private val pick = android.widget.Spinner(a).apply { contentDescription = "mfService"
+        adapter = android.widget.ArrayAdapter(a, android.R.layout.simple_spinner_dropdown_item, choices.map { it.second })
+        setSelection(choices.indexOfFirst { it.first == Prefs.local(a).getString("mfService", "any") }.coerceAtLeast(0)) }
+    val view: LinearLayout = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = "musicPanel"
+        setPadding(px(10), px(6), px(6), px(6)); visibility = android.view.View.GONE
+        background = GradientDrawable().apply { cornerRadius = px(24).toFloat(); setColor(Color.parseColor("#1A1D24")); setStroke(px(1), Color.parseColor("#E8B84A")) } }
+    init {
+        view.addView(q, LinearLayout.LayoutParams(0, -2, 1f))
+        view.addView(pick, LinearLayout.LayoutParams(-2, -2))
+        view.addView(TextView(a).apply { text = "🔍"; textSize = 20f; setPadding(px(12), px(4), px(8), px(4)); contentDescription = "mfGo"; setOnClickListener { go() } })
+        q.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEARCH) { go(); true } else false }
+    }
+    fun toggle(): Boolean { val show = view.visibility != android.view.View.VISIBLE; view.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE; if (show) q.requestFocus(); return show }
+    private fun go() {
+        val t = q.text.toString().trim(); if (t.isEmpty()) { q.requestFocus(); return }
+        val id = choices[pick.selectedItemPosition.coerceAtLeast(0)].first
+        Prefs.local(a).edit().putString("mfLast", t).putString("mfService", id).apply()
+        runCatching { a.startActivity(Intent(Intent.ACTION_VIEW, GoogleFind.url(t, id)).addCategory(Intent.CATEGORY_BROWSABLE)) }
+    }
+}
+
+/** which plans get MUSIC ▾ on the MIX page of AmF X1.apk: CHANNEL PRO, STUDIO, MASTER, ULTIMATE (not BASIC, not unlicensed) */
+object MusicPlan { private val ON = setOf("pro", "studio", "master", "ultimate")
+    fun allowed(plan: String?): Boolean = plan?.trim()?.lowercase()?.removePrefix("channel ")?.removePrefix("channel_") in ON }

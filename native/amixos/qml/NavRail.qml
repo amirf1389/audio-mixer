@@ -24,7 +24,7 @@ Rectangle {
             // SECTIONS (1.27): the eight places a mix engineer goes most, one key each (icon + word, 52 px high), above the full page list.
             // Each opens an existing page (MONITOR opens the MIXER, where the monitor column sits); the key of the section in use is lit.
             readonly property var sections: [["HOME", "home", "home"], ["MIX", "mixer", "mixer"], ["EFFECTS", "fx", "fx"], ["METERS", "meter", "meter"],
-                ["ROUTING", "routing", "routing"], ["PLUG IN", "plugs", "routing"], ["SETUP", "sys", "sys"], ["MONITOR", "mixer", "monitor"], ["ASSIGN", "assign", "assign"]]
+                ["ROUTING", "routing", "routing"], ["SETUP", "sys", "sys"], ["MONITOR", "mixer", "monitor"], ["ASSIGN", "assign", "assign"]]
             Repeater {
                 model: col.sections
                 delegate: Rectangle {

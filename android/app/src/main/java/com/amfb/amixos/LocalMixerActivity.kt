@@ -233,23 +233,25 @@ class LocalMixerActivity : FitActivity() {
             // session, the capture notification while it runs, never recorded or saved, and stopped when the mixer is closed
             appRow.addView(PadButton(this, if (AppCapture.running) "■ " + getString(R.string.lm_apps_stop) else "🔒 " + getString(R.string.lm_apps_key), if (AppCapture.running) ConsoleUi.RED else cyan, 11f).apply { contentDescription = "appsAudio"; on = AppCapture.running
                 layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { appsAudio() } })
-            // FIND MUSIC: one search opened in Spotify, Apple Music, TIDAL, Deezer or YouTube Music (their own apps)
-            appRow.addView(PadButton(this, "🔍 " + getString(R.string.mf_key), android.graphics.Color.parseColor("#E8B84A"), 11f).apply { contentDescription = "findMusicKey"
-                layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { startActivity(android.content.Intent(this@LocalMixerActivity, MusicFindActivity::class.java)) } })
-            // SPOTIFY: search, then the result plays in the embedded player on this page (signed in with Spotify; nothing else is stored)
-            appRow.addView(PadButton(this, "♫ " + getString(R.string.sp_key), android.graphics.Color.parseColor("#1ED760"), 11f).apply { contentDescription = "spotifyKey"
-                layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { startActivity(android.content.Intent(this@LocalMixerActivity, SpotifyActivity::class.java)) } })
             // UPDATES: checks the .dev update address now (GitHub when it does not answer)
             appRow.addView(PadButton(this, "⟳ " + getString(R.string.lm_update_key), cyan, 11f).apply { contentDescription = "updateNow"
                 layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { AppUpdater.check(this@LocalMixerActivity, manual = true) } })
             secBar.addView(PadButton(this, "‹", cyan, 18f).apply { contentDescription = "pagePrev"; layoutParams = LinearLayout.LayoutParams(if (land) 96 else 72, if (land) 96 else 84).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { turnPage(-1) } })
             pageKey = PadButton(this, "1/1 ›", cyan, 12f).apply { contentDescription = "pageNext"; layoutParams = LinearLayout.LayoutParams(if (land) 150 else 120, if (land) 96 else 84); setOnClickListener { turnPage(1) } }.also { secBar.addView(it) }
         }
+        // AmF X1.apk follows the plan: the MUSIC ▾ selection is on the MIX page from CHANNEL PRO up (PRO, STUDIO, MASTER, ULTIMATE); the Mixer app always has it
+        val musicOn = embedded || MusicPlan.allowed(runCatching { org.json.JSONObject(Engine.licenseJson() ?: "").optString("plan") }.getOrNull())
+        if (musicOn) {
+                // MUSIC ▾ (1.27.3.18): FIND MUSIC and SPOTIFY as a selection on this page (service chooser + search + results), not new screens
+                appRow.addView(PadButton(this, "🔍 " + getString(R.string.mf_key) + " ▾", android.graphics.Color.parseColor("#E8B84A"), 11f).apply { contentDescription = "findMusicKey"
+                    layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { on = musicPanel?.toggle() == true } })
+        }
         val setupBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val mediaBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         status = TextView(this).apply { setTextColor(dim); textSize = 11f; typeface = Typeface.MONOSPACE; setPadding(0, 2, 0, 10) }
         if (land) { setupBox.addView(modeBar); body.setPadding(16, 8, 16, 6); head.removeViewAt(0); head.addView(secBar.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }, 0); head.addView(recBtn); head.addView(startBtn); head.setPadding(0, 0, 0, 8); body.addView(head); setupBox.addView(status) }
         else { body.addView(modeBar); body.setPadding(20, 20, 20, 16); head.addView(recBtn); head.addView(startBtn); body.addView(head); body.addView(status); body.addView(secBar.apply { setPadding(0, 0, 0, 10) }) }
         body.addView(moreRow); body.addView(appRow)
+        if (musicOn) musicPanel = MusicPanel(this) { refreshMini() }.also { body.addView(it.view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 10) }) }
         showStatus()
         // ---- INPUT / OUTPUT: two keys that open the device lists, and MONO / STEREO
         // each row: a LAMP (stopped / not open / no signal / live / clipping), the device, what it is doing and a level bar under it
@@ -742,6 +744,8 @@ class LocalMixerActivity : FitActivity() {
         for (d in 0 until DECKS) faders[100 + d]?.apply { val l = deckStrip(d); val m = maxOf(p.getOrElse(l) { 0f }, p.getOrElse(l + 1) { 0f }); level = lvl(m); clip = m >= 1f }
         faders[-1]?.apply { val m = maxOf(p.getOrElse(STRIPS) { 0f }, p.getOrElse(STRIPS + 1) { 0f }); level = lvl(m); clip = m >= 1f }
     }
+    private var musicPanel: MusicPanel? = null
+    private fun refreshMini() { val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     override fun onResume() { super.onResume(); autoMonitor(); val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     private var miniUrl: String? = null
     override fun onDestroy() { runCatching { getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(outWatch) }; if (isFinishing && AppCapture.running) AppCapture.stop(this)   // APPS AUDIO never outlives the mixer
