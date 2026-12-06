@@ -24,6 +24,8 @@ Item {
     readonly property var outRoutes: engine.outputRoutes
     readonly property var sources: engine.outputSources
     readonly property int cell: 22
+    // ZOOM (1.27.3.16): the matrices drawn bigger (1x / 1.5x / 2x; 1.5x to start); bigger dots to hit on a touch screen or from far away
+    property real zoom: 1.5
     function srcColor(group) { return group === "master" ? Theme.orange : group === "monitor" ? Theme.emerald : group === "bus" ? Theme.cyan : Theme.dim }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 10; spacing: 8
@@ -35,6 +37,12 @@ Item {
                 Repeater { model: ["INPUTS → STRIPS", "SOURCES → OUTPUTS"]; delegate: Rectangle { implicitWidth: tl.implicitWidth + 16; implicitHeight: 20; radius: 4; color: page.tab === index ? Theme.amber : Theme.ov(0.06)
                     Text { id: tl; anchors.centerIn: parent; text: modelData; color: page.tab === index ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: page.tab = index } } }
                 BankBar { bank: page.bank; count: page.tab === 0 ? engine.strips : 32; prefix: page.tab === 0 ? "CH" : "OUT"; pad: page.tab === 0; onPicked: b => page.bank = b }
+                Repeater { model: [1, 1.5, 2]; delegate: Rectangle { objectName: "routeZoom" + modelData; implicitWidth: 34; implicitHeight: 20; radius: 4; color: page.zoom === modelData ? Theme.cyan : Theme.ov(0.06)
+                    Text { anchors.centerIn: parent; text: modelData + "×"; color: page.zoom === modelData ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                    MouseArea { anchors.fill: parent; onClicked: page.zoom = modelData } } }
+                Rectangle { objectName: "autoChannelsKey"; visible: typeof apps !== "undefined"; implicitWidth: ac.implicitWidth + 14; implicitHeight: 20; radius: 4; color: typeof apps !== "undefined" && apps.autoAssign ? Theme.emerald : Theme.ov(0.06)
+                    Text { id: ac; anchors.centerIn: parent; text: i18n.t("AUTO CHANNELS", i18n.lang); color: typeof apps !== "undefined" && apps.autoAssign ? "#000" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                    MouseArea { anchors.fill: parent; onClicked: apps.autoAssign = !apps.autoAssign } }
                 Item { Layout.fillWidth: true }
                 Text { text: engine.running ? (engine.deviceInputs + i18n.t(" device inputs · ", i18n.lang) + engine.deviceOutputs + i18n.t(" outputs", i18n.lang)) : i18n.t("no device open: the matrix is stored and applied when one opens", i18n.lang); color: engine.running ? Theme.emerald : Theme.amber; font.family: Theme.mono; font.pixelSize: 8 }
                 Rectangle { id: gb126; implicitWidth: Math.max(70, children[0].implicitWidth + 12); implicitHeight: 20; radius: 7; color: Theme.ov(0.08); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb126.color) } GradientStop { position: 1; color: Theme.btnBottom(gb126.color) } } border.color: Theme.lineSoft; Text { anchors.centerIn: parent; text: i18n.t("DEFAULTS", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: engine.resetRouting() } }
@@ -45,8 +53,8 @@ Item {
             visible: page.tab === 0
             Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.line; clip: true
             Loader { anchors.fill: parent; active: page.tab === 0 || page.inSeen; sourceComponent: Component {
-            Flickable { anchors.fill: parent; anchors.margins: 10; contentWidth: inGrid.implicitWidth; contentHeight: inGrid.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout { id: inGrid; spacing: 2
+            Flickable { anchors.fill: parent; anchors.margins: 10; contentWidth: inGrid.implicitWidth * page.zoom; contentHeight: inGrid.implicitHeight * page.zoom; boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout { id: inGrid; spacing: 2; scale: page.zoom; transformOrigin: Item.TopLeft
                     RowLayout { spacing: 2
                         Text { Layout.preferredWidth: 96; text: i18n.t("STRIP  ⟵  INPUT", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
                         Rectangle { implicitWidth: page.cell + 8; implicitHeight: page.cell; color: "transparent"; Text { anchors.centerIn: parent; text: i18n.t("NONE", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 6; font.bold: true } }
@@ -80,8 +88,8 @@ Item {
             visible: page.tab === 1
             Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.line; clip: true
             Loader { anchors.fill: parent; active: page.tab === 1 || page.outSeen; sourceComponent: Component {
-            Flickable { anchors.fill: parent; anchors.margins: 10; contentWidth: outGrid.implicitWidth; contentHeight: outGrid.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout { id: outGrid; spacing: 2
+            Flickable { anchors.fill: parent; anchors.margins: 10; contentWidth: outGrid.implicitWidth * page.zoom; contentHeight: outGrid.implicitHeight * page.zoom; boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout { id: outGrid; spacing: 2; scale: page.zoom; transformOrigin: Item.TopLeft
                     RowLayout { spacing: 2
                         Text { Layout.preferredWidth: 96; text: i18n.t("OUTPUT  ⟵  SOURCE", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 7 }
                         Repeater { model: page.sources; delegate: Item { implicitWidth: page.cell + 6; implicitHeight: 62

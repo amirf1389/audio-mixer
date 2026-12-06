@@ -325,6 +325,16 @@ Item {
                         ToolTip.visible: containsMouse; ToolTip.delay: 500
                         ToolTip.text: i18n.t("ON: the input opens by itself when the sound starts: the microphone, or the computer's sound where no microphone can be opened. OFF: no input is opened and nothing is captured, here and on the phones' service.", i18n.lang)
                         onClicked: { const m = engine.setAutoInput(!autoInBtn.on); if (m && m.backend) settings.rememberDevice(m.backend, m.in, m.out, m.rate, m.frames, m.inChannels, m.outChannels) } } }
+                // APP CONTROLS (1.27.3.16): every program on its own channels (Spotify, Apple Music, YouTube / YT Music, TIDAL ...): its name,
+                // the channels, and ⏮ ⏯ ⏭ sent to that program's window only (Windows' own media commands; nothing inside the program is read)
+                Repeater { model: typeof apps !== "undefined" ? apps.captures.filter(c => !c.device && !c.test) : []
+                    delegate: Rectangle { objectName: "appCtl_" + modelData.slot; implicitWidth: appCtlRow.implicitWidth + 12; implicitHeight: 22; radius: 7; color: Theme.ov(0.06); border.color: Theme.emerald
+                        RowLayout { id: appCtlRow; anchors.centerIn: parent; spacing: 4
+                            Text { text: (modelData.name || "").replace(/\.exe$/i, "").toUpperCase().slice(0, 12) + (modelData.strips && modelData.strips.length ? " · CH " + modelData.strips.map(s => s + 1).join("-") : ""); color: Theme.emerald; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
+                            Repeater { model: [["⏮", "prev"], ["⏯", "play"], ["⏭", "next"]]
+                                delegate: Text { text: modelData[0]; color: Theme.ink; font.pixelSize: 12; objectName: "appCtlKey_" + modelData[1]
+                                    MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: apps.mediaKey(appCtlRow.parent.slotNo, modelData[1]) } } } }
+                        readonly property int slotNo: modelData.slot } }
                 // APP SOUND: ONE program (Spotify, TIDAL, Deezer, Roon, a browser playing YouTube ...) as CH 1-2, nothing else from the computer
                 Rectangle { id: appBtn; objectName: "inputSource_app"; readonly property bool on: engine.inputSource === "app" || engine.inputSource === "music"
                     implicitWidth: appTxt.implicitWidth + 16; implicitHeight: 20; radius: 7; color: on ? Qt.rgba(0.133, 0.827, 0.933, 0.2) : Theme.ov(0.06)

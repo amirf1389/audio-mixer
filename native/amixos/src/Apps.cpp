@@ -262,6 +262,7 @@ static QStringList runningProgramNames() {   // names only (a snapshot of the pr
 static QStringList runningProgramNames() { return {}; }
 #endif
 void Apps::poll() {
+  if (autoAssign() && engine_->runtime() && ++autoTick_ >= 10) { autoTick_ = 0; autoChannels(); }   // every 10 s
   if (autoLive() && ++procTick_ >= 5 && !procLooking_) { procTick_ = 0;   // every 5 seconds, on a thread of its own
     if (processesNow) checkStreamApps(processesNow());
     else { procLooking_ = true; QPointer<Apps> self(this); std::thread([self] { const QStringList names = runningProgramNames(); QMetaObject::invokeMethod(qApp, [self, names] { if (self) { self->procLooking_ = false; self->checkStreamApps(names); } }, Qt::QueuedConnection); }).detach(); } }
@@ -393,4 +394,54 @@ QVariantList Apps::interfacePairs() {
   if (containers.isEmpty() && !testMode) for (const QVariant& e : wsScan()["endpoints"].toList()) { const QVariantMap m = e.toMap(); containers[m["id"].toString()] = m["container"]; }
 #endif
   return pairInterfaces(engine_->devices(), containers);
+}
+
+// AUTO CHANNELS: which preset a program gets ("" = not one AUTO CHANNELS takes)
+QString Apps::presetForProgram(const QString& name) {
+  const QString n = name.toLower();
+  if (n.contains(QLatin1String("spotify"))) return QStringLiteral("SPOTIFY LISTENING");
+  if (n.contains(QLatin1String("tidal"))) return QStringLiteral("TIDAL / HI-RES");
+  if (n.contains(QLatin1String("applemusic")) || n.contains(QLatin1String("apple music")) || n.contains(QLatin1String("itunes"))) return QStringLiteral("APPLE MUSIC LISTENING");
+  for (const char* b : {"chrome", "msedge", "firefox", "opera", "brave", "youtube"}) if (n.contains(QLatin1String(b))) return QStringLiteral("YOUTUBE LISTENING");
+  for (const char* m : {"vlc", "netflix", "potplayer", "mpc-hc", "mpc-be", "disney", "primevideo", "movies"}) if (n.contains(QLatin1String(m))) return QStringLiteral("MOVIE DIALOGUE");
+  for (const char* c : {"discord", "zoom", "teams", "whatsapp", "telegram", "skype"}) if (n.contains(QLatin1String(c))) return QStringLiteral("MOVIE DIALOGUE");   // the voices of a call brought forward
+  return QString();
+}
+void Apps::autoChannels() {
+  const QVariantList progs = programs(); if (progs.isEmpty()) return;
+  const QVariantList routes = engine_->inputRoutes(); const int n = engine_->strips();
+  auto used = [&](int s) { if (s >= routes.size()) return false; const int r = routes[s].toInt(); return Runtime::isAppInput(r) || (r >= 0 && r < engine_->deviceInputs()); };
+  for (const QVariant& v : progs) {
+    const QVariantMap p = v.toMap(); const QString name = p["name"].toString(); const QString preset = presetForProgram(name);
+    if (preset.isEmpty() || p["slot"].toInt() >= 0 || autoDone_.contains(name)) continue;
+    int strip = -1; for (int s = std::max(2, engine_->deviceInputs() + (engine_->deviceInputs() % 2)); s + 1 < n; s += 2) if (!used(s) && !used(s + 1)) { strip = s; break; }
+    autoDone_ << name; if (strip < 0) { note_ = name + QStringLiteral(": no free channel pair for AUTO CHANNELS"); emit changed(); return; }
+    const QVariantMap r = capture(p["id"].toString(), name, strip, true);
+    if (!r.value("ok").toBool()) continue;
+    engine_->applyPreset(preset, strip); engine_->applyPreset(preset, strip + 1);
+    const QString label = QString(name).remove(QLatin1String(".exe"), Qt::CaseInsensitive).left(10).toUpper();
+    engine_->setName(strip, label + QStringLiteral(" L")); engine_->setName(strip + 1, label + QStringLiteral(" R"));
+    note_ = QStringLiteral("AUTO CHANNELS: %1 on CH %2-%3 with %4").arg(name).arg(strip + 1).arg(strip + 2).arg(preset); emit changed();
+    return;   // one program per look: the routes have changed
+  }
+}
+
+#ifdef _WIN32
+struct MediaFind { DWORD pid; std::vector<HWND> wins; };
+static BOOL CALLBACK mediaEnum(HWND w, LPARAM lp) { auto* f = reinterpret_cast<MediaFind*>(lp); DWORD p = 0; GetWindowThreadProcessId(w, &p);
+  if (p == f->pid && IsWindowVisible(w) && GetWindow(w, GW_OWNER) == nullptr) f->wins.push_back(w); return TRUE; }
+#endif
+bool Apps::mediaKey(int slot, const QString& key) {
+  if (slot < 0 || slot >= Capture::kSlots) return false;
+  const int cmd = key == QLatin1String("prev") ? 12 : key == QLatin1String("next") ? 11 : key == QLatin1String("stop") ? 13 : key == QLatin1String("play") ? 14 : 0;   // APPCOMMAND_MEDIA_*
+  if (!cmd) return false;
+  lastMediaKey = QString::number(slot) + QLatin1Char(':') + key; if (testMode || !cap_) return testMode;
+  const Capture::Info i = cap_->info(slot); if (!i.used || i.isDevice || !i.pid) return false;
+#ifdef _WIN32
+  MediaFind f{static_cast<DWORD>(i.pid), {}}; EnumWindows(mediaEnum, reinterpret_cast<LPARAM>(&f));
+  for (HWND w : f.wins) SendMessageTimeoutW(w, WM_APPCOMMAND, reinterpret_cast<WPARAM>(w), MAKELPARAM(0, cmd), SMTO_ABORTIFHUNG | SMTO_NORMAL, 200, nullptr);
+  return !f.wins.empty();
+#else
+  return false;
+#endif
 }

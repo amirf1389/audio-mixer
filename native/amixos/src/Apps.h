@@ -87,6 +87,15 @@ class Apps : public QObject {
   static QString videoTitle(const QString& windowTitle);            // "Song - YouTube - Google Chrome" -> "Song"; "" = not a YouTube window
   std::function<QString(quint32 pid)> titleOf;                      // the window title of a program (main.cpp: AppWindows)
   QString lastUrl;                                                  // tests: the page that would have been opened                       // tests: the running programs' names; empty = ask the system
+  // AUTO CHANNELS (1.27.3.16, on unless apps/autoAssign = false): a music / video / call program that starts playing is put on the next free
+  // stereo pair of channels (after the device's own inputs) with the matching preset and its name; once per program per run, never over a
+  // channel already in use. presetForProgram is pure (tests).
+  Q_PROPERTY(bool autoAssign READ autoAssign WRITE setAutoAssign NOTIFY changed)
+  bool autoAssign() const { return s_.value("apps/autoAssign", true).toBool(); } void setAutoAssign(bool on) { s_.setValue("apps/autoAssign", on); autoDone_.clear(); emit changed(); }
+  static QString presetForProgram(const QString& name);
+  // APP CONTROLS: "prev" | "play" | "next" | "stop" to the program on `slot` (WM_APPCOMMAND to its own windows). false = no such program / window
+  Q_INVOKABLE bool mediaKey(int slot, const QString& key);
+  QString lastMediaKey;   // tests: what was sent
   void checkStreamApps(const QStringList& names);                  // what a look at the process list leads to (tests call it)
  signals:
   void propertiesReady(const QString& id, const QVariantMap& props);   // {ok, channels, rate, bits, levelPct, muted, enhancements: "on" | "off" | "unknown", error}
@@ -101,4 +110,5 @@ class Apps : public QObject {
   int ytSlot_ = -1, ytWaitStrip_ = -1; bool ytWaitStereo_ = false; QString ytTitle_; int ytTick_ = 0;
   void youtubeLook(); void pushLiveOnly();
   QString streamApp_; bool streamHandled_ = false, procLooking_ = false; int procTick_ = 0;
+  int autoTick_ = 0; QStringList autoDone_; void autoChannels();   // AUTO CHANNELS: a known program that plays gets its own stereo channel and preset
 };
