@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.17",
+   "date": "2026-12-07",
+   "title": "1.27.3.17: PLUG IN page (XLR, jacks, apps)",
+   "items": [
+    "PLUG IN page (new, in the side rail): XLR / LINE IN shows every input socket with its live level, the channel it feeds (− / +) and XLR AUTO; JACKS OUT sets what each output jack plays (MASTER, MONITOR, a bus or OFF); APPS lists the programs playing now with PUT ON A CHANNEL, ⏮ ⏯ ⏭, RELEASE and AUTO CHANNELS",
+    "ZOOM · right-click anywhere: Zoom in / Zoom out / Actual size and 80 % to 200 % at once (on MIXER, ARRANGE, SAMPLES and the EQ editors the right button keeps its own job there)",
+    "PLUG IN · APPS: Spotify, Apple Music, YouTube / YT Music, TIDAL and Deezer always shown as channels: where each one sits, PUT ON CHANNEL when it plays, ⏮ ⏯ ⏭"
+   ]
+  },
+  {
    "version": "1.27.3.16",
    "date": "2026-12-07",
    "title": "1.27.3.16: AUTO CHANNELS and a bigger ROUTING page",

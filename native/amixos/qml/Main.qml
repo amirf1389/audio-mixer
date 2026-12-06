@@ -48,7 +48,7 @@ ApplicationWindow {
     property var warmQueue: ["AccessPage", "AccountPage", "AcousticsPage", "AdminPage", "AiMixPage", "ArrangePage", "BluetoothPage", "CalibratePage", "CascadePage", "CloudPage",
         "CompressorPage", "ConnectionsPage", "DelayPage", "DiagnosticsPage", "EffectsPage", "EngineControlPage", "FramePage", "GatePage", "GroupFadersPage", "AssignPage", "HelpPage",
         "LevelsPage", "LicensePage", "LiveSourcesPage", "LoudnessPage", "MasteringPage", "MediaPage", "MicEqPage", "MixerPage", "NetworkPage", "PhasePage", "PluginsPage",
-        "PresetsPage", "RoutingPage", "RtaEqPage", "SamplesPage", "ScenesPage", "ScorePage", "AmpPage", "AssistantPage", "StorePage", "SendToPage", "SettingsPage", "SoundCardPage", "SpatialPage", "CinemaPage", "TonePage", "ToolsPage", "WaveformPage"]
+        "PresetsPage", "RoutingPage", "PlugsPage", "RtaEqPage", "SamplesPage", "ScenesPage", "ScorePage", "AmpPage", "AssistantPage", "StorePage", "SendToPage", "SettingsPage", "SoundCardPage", "SpatialPage", "CinemaPage", "TonePage", "ToolsPage", "WaveformPage"]
     property var warmKeep: []
     Timer { id: warmTimer; interval: 60; repeat: true; running: false
         onTriggered: { if (!root.warmQueue.length) { stop(); return }
@@ -114,6 +114,25 @@ ApplicationWindow {
         Behavior on opacity { NumberAnimation { duration: 160 } }
         Text { id: ztT; anchors.centerIn: parent; text: i18n.t("ZOOM", i18n.lang) + "  " + Math.round(root.liveZoom * 100) + " %   ·   Ctrl + / Ctrl - / Ctrl 0"; color: Theme.ink; font.family: Theme.mono; font.pixelSize: 10; font.bold: true }
         Timer { id: ztHide; interval: 1400; onTriggered: zoomToast.opacity = 0 } }
+    // RIGHT-CLICK ZOOM (1.27.3.17): a right-click anywhere opens the zoom menu (Zoom in / out / Actual size, 80 % to 200 %). On the pages
+    // whose own controls use the right button (MIXER, ARRANGE, SAMPLES, the group faders, the dynamic EQ) the click goes to the page as before.
+    MouseArea { id: zoomClick; objectName: "zoomRightClick"; parent: root.contentItem; anchors.fill: parent; z: 1000; acceptedButtons: Qt.RightButton
+        enabled: !root.setupLocked
+        onPressed: (m) => { if (["mixer", "arrange", "samples", "group", "dyn", "dyneq"].indexOf(root.current) >= 0) { m.accepted = false; return }
+            zoomMenu.popup(zoomClick, m.x, m.y) } }
+    Menu { id: zoomMenu; objectName: "zoomMenu"; parent: root.contentItem
+        MenuItem { text: i18n.t("Zoom in", i18n.lang) + "   (Ctrl +)"; onTriggered: settings.zoomIn() }
+        MenuItem { text: i18n.t("Zoom out", i18n.lang) + "   (Ctrl -)"; onTriggered: settings.zoomOut() }
+        MenuItem { text: i18n.t("Actual size", i18n.lang) + "   (Ctrl 0)"; onTriggered: settings.zoomReset() }
+        MenuSeparator {}
+        MenuItem { text: "80 %"; onTriggered: settings.liveZoom = 0.8 }
+        MenuItem { text: "90 %"; onTriggered: settings.liveZoom = 0.9 }
+        MenuItem { text: "100 %"; onTriggered: settings.liveZoom = 1.0 }
+        MenuItem { text: "110 %"; onTriggered: settings.liveZoom = 1.1 }
+        MenuItem { text: "125 %"; onTriggered: settings.liveZoom = 1.25 }
+        MenuItem { text: "150 %"; onTriggered: settings.liveZoom = 1.5 }
+        MenuItem { text: "175 %"; onTriggered: settings.liveZoom = 1.75 }
+        MenuItem { text: "200 %"; onTriggered: settings.liveZoom = 2.0 } }
     ColumnLayout {
         objectName: "zoomRoot"
         width: root.width / root.liveZoom; height: root.height / root.liveZoom; scale: root.liveZoom; transformOrigin: Item.TopLeft
@@ -182,6 +201,7 @@ ApplicationWindow {
                         MItem { text: i18n.t("Mixer", i18n.lang); onTriggered: root.current = "mixer" }
                         MItem { text: i18n.t("Meters", i18n.lang); onTriggered: root.current = "meter" }
                         MItem { text: i18n.t("Routing", i18n.lang); onTriggered: root.current = "routing" }
+                        MItem { text: i18n.t("XLR · Jacks · Apps", i18n.lang); onTriggered: root.current = "plugs" }
                         MItem { text: i18n.t("Connections", i18n.lang); onTriggered: root.current = "io" }
                         MItem { text: i18n.t("Network", i18n.lang); onTriggered: root.current = "network" }
                         MItem { text: i18n.t("Acoustics", i18n.lang); onTriggered: root.current = "acoustics" }
@@ -318,7 +338,7 @@ ApplicationWindow {
                 PageSlot { slot: 5 }
                 function pageComponent(id) {
                     switch (id) {
-                    case "home": return homeC; case "frame": return frameC; case "delay": return delayC; case "cloud": return cloudC; case "cascade": return cascadeC; case "mixer": return null; case "dsp": return toneC; case "rtaeq": return rtaEqC; case "bluetooth": return bluetoothC; case "io": return connC;
+                    case "home": return homeC; case "frame": return frameC; case "delay": return delayC; case "cloud": return cloudC; case "cascade": return cascadeC; case "mixer": return null; case "dsp": return toneC; case "rtaeq": return rtaEqC; case "bluetooth": return bluetoothC; case "io": return connC; case "plugs": return plugsC;
                     case "cinema": return cinemaC; case "meter": return levelsC; case "score": return scoreC; case "amp": return ampC; case "assistant": return assistantC; case "store": return storeC; case "streaming": return streamingC; case "update": return updateC; case "lufs": return loudC; case "sys": return settingsC; case "dyn": return compC; case "gate": return gateC; case "bus": return sendC; case "dca": return dcaC; case "assign": return assignC; case "scenes": return scenesC; case "presets": return presetsC; case "routing": return routingC; case "renew": return licenseC; case "arrange": return arrangeC; case "fx": return fxC; case "osc": return oscC; case "phase": return phaseC; case "miceq": return miceqC; case "live": return liveC; case "tools": return toolsC; case "protools": return proToolsC; case "calib": return calibC; case "boot": return bootC; case "help": return helpC; case "acct": return acctC; case "access": return accessC; case "admin": return adminC; case "ai": return aiC; case "engctl": return engctlC; case "plugins": return pluginsC; case "network": return networkC; case "media": return mediaC; case "samples": return samplesC; case "asio": return soundC; case "acoustics": return acousticsC; case "master": return masteringC; case "surround": return spatialC; default: return comingC
                     }
                 }
@@ -350,6 +370,7 @@ ApplicationWindow {
                 Component { id: rtaEqC; RtaEqPage {} }
                 Component { id: bluetoothC; BluetoothPage {} }
                 Component { id: connC; ConnectionsPage {} }
+                Component { id: plugsC; PlugsPage {} }
                 Component { id: levelsC; LevelsPage {} }
                 Component { id: scoreC; ScorePage { onGo: function (id) { root.current = id } } }
                 Component { id: ampC; AmpPage { onGo: function (id) { root.current = id } } }
