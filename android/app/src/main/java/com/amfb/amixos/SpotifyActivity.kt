@@ -89,12 +89,12 @@ class SpotifyActivity : Activity() {
     }
 }
 
-/** the sign-in comes back here (https://…/spotify-callback, an App Link): the code is traded for a token, then the search screen opens again */
+/** the sign-in comes back here (https://…/spotify-callback, an App Link): the code is traded for a token, then the MIX page comes back (MUSIC ▾ panel) */
 class SpotifyCallbackActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); val data = intent?.data
         Thread { val ok = Spotify.finish(this, data)
             runOnUiThread { android.widget.Toast.makeText(this, getString(if (ok) R.string.sp_signed_in else R.string.sp_failed), android.widget.Toast.LENGTH_SHORT).show()
-                startActivity(android.content.Intent(this, SpotifyActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() } }.start()
+                startActivity(android.content.Intent(this, LocalMixerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() } }.start()
     }
 }

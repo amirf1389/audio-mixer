@@ -43,6 +43,7 @@ Item {
     readonly property bool monitorShown: monitorPanel && (monitorFits || monitorAsked)
     property bool monitorPanel: settings.monitorPanelDefault   // the control-room section next to the master
     property int rackBank: 0                           // which ten slots of the rack are shown (PRO and up have more than ten)
+    property bool plugs: false                         // PLUG IN ▾: XLR / jacks / apps under the action bar
     property bool rack: settings.rackDefault           // the PLUGIN RACK of the selected channel, under the action bar
     property bool rackCompact: settings.rackCompactDefault   // one line of chips instead of the cards
     // THE STACK: the first four plug-in slots of a channel, on the strip itself, numbered in the order the sound passes them (1 -> 2 -> 3 -> 4).
@@ -137,9 +138,18 @@ Item {
         const ic = Object.assign({}, lay.icons || {}), t = ic[a]; ic[a] = ic[b]; ic[b] = t; setLay("icons", ic)
     }
     // the strip's kind (an icon on its name plate): set by a click on the icon, else guessed from the name
-    readonly property var kinds: ["mic", "inst", "fx", "phones"]
+    readonly property var kinds: ["mic", "inst", "fx", "phones", "card", "play", "radio", "talk", "plug"]
+    readonly property var kindNames: ["MICROPHONE", "INSTRUMENT", "EFFECT / RETURN", "HEADPHONES / MONITOR", "DIGITAL AUDIO / PC", "MUSIC APP", "LIVE / STREAM", "VOICE / TALK", "LINE / SPARE"]
     function stripKind(i, name) { const ic = lay.icons || {}; if (ic[i] !== undefined && ic[i] !== null) return kinds[ic[i]]; const n = (name || "").toLowerCase()
-        return /gtr|guitar|bass|key|piano|synth|inst|di\b/.test(n) ? "inst" : /fx|rev|delay|echo|ret/.test(n) ? "fx" : /iem|phone|mon|hp/.test(n) ? "phones" : "mic" }
+        return /mic|vox|vocal|voice/.test(n) ? "mic" : /gtr|guitar|bass|key|piano|synth|inst|di\b/.test(n) ? "inst" : /fx|rev|delay|echo|ret/.test(n) ? "fx" : /iem|phone|mon|hp/.test(n) ? "phones"
+            : /spotify|music|apple|tidal|deezer|youtube|yt|player|media/.test(n) ? "play" : /live|stream|tiktok|obs|radio/.test(n) ? "radio" : /talk|host|mc\b|speech/.test(n) ? "talk"
+            : /digital|pc|usb|app|windows|desktop|system|game/.test(n) ? "card" : /reserve|spare|line|aux|in\b/.test(n) ? "plug" : "mic" }
+    function setKind(i, k) { const ic = Object.assign({}, lay.icons || {}); if (k < 0) delete ic[i]; else ic[i] = k; setLay("icons", ic) }
+    // CHANNEL ICON (1.27.3.18): a click on the strip's icon opens this selection (was: each click stepped to the next icon)
+    Menu { id: kindMenu; property int strip: -1
+        Repeater { model: page.kinds.length; delegate: MenuItem { text: i18n.t(page.kindNames[index], i18n.lang); onTriggered: page.setKind(kindMenu.strip, index) } }
+        MenuSeparator {}
+        MenuItem { text: i18n.t("AUTO (from the channel name)", i18n.lang); onTriggered: page.setKind(kindMenu.strip, -1) } }
     function cycleKind(i, name) { const ic = Object.assign({}, lay.icons || {}); ic[i] = (kinds.indexOf(stripKind(i, name)) + 1) % kinds.length; setLay("icons", ic) }
     readonly property var layDefault: ({ stripW: 124, rec: true, auto: true, fx: true, eq: true, phase: true, easy: true, masterVu: true, stack: true })
     readonly property var lay: { const d = Object.assign({}, layDefault); let o = {}; try { o = JSON.parse(settings.mixerLayout || "{}") || {} } catch (e) { o = {} }
@@ -492,6 +502,7 @@ Item {
                                             Rectangle { width: parent.width * modelData.points / modelData.max; height: 8; radius: 4; color: modelData.points >= modelData.max * 0.9 ? Theme.emerald : modelData.points >= modelData.max * 0.6 ? Theme.amber : Theme.danger } }
                                         Text { text: modelData.points.toFixed(0) + " / " + modelData.max; color: Theme.muted; font.family: Theme.mono; font.pixelSize: 9 } }
                                     Text { width: 396; wrapMode: Text.WordWrap; text: i18n.t(modelData.tip ?? "", i18n.lang); color: Theme.dim; font.family: Theme.mono; font.pixelSize: 8 } } } } } }
+                Rectangle { id: gbPlug; objectName: "plugsKey"; implicitWidth: Math.max(80, children[0].implicitWidth + 12); implicitHeight: 20; radius: 7; color: page.plugs ? Qt.rgba(0.98, 0.75, 0.14, 0.22) : Theme.ov(0.06); border.color: page.plugs ? Theme.amber : "transparent"; Text { anchors.centerIn: parent; text: i18n.t("PLUG IN", i18n.lang) + " ▾"; color: page.plugs ? Theme.amber : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: page.plugs = !page.plugs } }
                 Rectangle { id: gb101; implicitWidth: Math.max(92, children[0].implicitWidth + 12); implicitHeight: 20; radius: 7; color: page.rack ? Qt.rgba(0.6, 0.4, 1, 0.22) : Theme.ov(0.06); gradient: Gradient { GradientStop { position: 0; color: Theme.btnTop(gb101.color) } GradientStop { position: 1; color: Theme.btnBottom(gb101.color) } } border.color: page.rack ? "#a78bfa" : "transparent"; Text { anchors.centerIn: parent; text: i18n.t("PLUGIN RACK", i18n.lang); color: page.rack ? "#a78bfa" : Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } MouseArea { anchors.fill: parent; onClicked: page.rack = !page.rack } }
             }
             }
@@ -568,6 +579,8 @@ Item {
                     MSlider { objectName: "layoutWidth"; Layout.preferredWidth: 260; from: 96; to: 180; stepSize: 2; value: page.lay.stripW; tint: Theme.cyan; onMoved: page.setLay("stripW", value) }
                     Text { text: page.lay.stripW + " px"; color: Theme.ink; font.family: Theme.mono; font.pixelSize: 10; font.bold: true }
                     Item { Layout.fillWidth: true } } } }
+        // PLUG IN ▾ (1.27.3.18): XLR / LINE IN, JACKS OUT and APPS as a selection on the MIXER page, not a page of its own
+        PlugsPage { objectName: "plugsPanel"; visible: page.plugs; Layout.fillWidth: true; Layout.preferredHeight: 320 }
         // PLUGIN RACK: the insert slots of the selected channel (10 on BASIC, unlimited on PRO / STUDIO / MASTER), one card each. A built-in stage lights up when inserted; right-click or
         // BYP bypasses; ‹ › reorder; OPEN goes to the stage's page; a VST3 reference waits (amber) for the VST3 host.
         Rectangle {
@@ -722,7 +735,7 @@ Item {
                                     // 1.27: a coloured tab: the strip's kind (mic / instrument / FX / headphones; click to change), its number, its name
                                     Rectangle { Layout.fillWidth: true; implicitHeight: 32; radius: Theme.radiusS; color: Qt.rgba(stripItem.sc.r, stripItem.sc.g, stripItem.sc.b, st && st.effectiveMute ? 0.30 : 0.92)
                                         Icon { id: kindIc; objectName: "stripKind" + index; anchors.left: parent.left; anchors.leftMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; name: page.stripKind(index, st ? st.name : ""); color: "#0b0f14"
-                                            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: page.cycleKind(index, st ? st.name : "") } }
+                                            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: { kindMenu.strip = index; kindMenu.popup() } } }
                                         Text { id: chNum; anchors.left: kindIc.right; anchors.leftMargin: 3; anchors.verticalCenter: parent.verticalCenter; text: index + 1; color: "#0b0f14"; opacity: 0.7; font.family: Theme.mono; font.pixelSize: 8; font.bold: true }
                                         TextInput { anchors.left: chNum.right; anchors.leftMargin: 3; anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter; clip: true; text: st ? st.name : ""; color: "#0b0f14"; font.family: Theme.sans; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignHCenter; selectByMouse: true; onEditingFinished: engine.setName(index, text); onActiveFocusChanged: if (activeFocus) engine.selectedStrip = index } }
                                     // INPUT: which device input feeds this strip (click: pick another, or none)
