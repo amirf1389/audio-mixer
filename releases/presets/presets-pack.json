@@ -9472,6 +9472,704 @@
    "name": "TELEPHONE"
   },
   {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 6,
+    "compKnee": 6,
+    "compMakeup": 4,
+    "compOn": true,
+    "compRatio": 3.5,
+    "compRel": 150,
+    "compThr": -20,
+    "eq": [
+     {
+      "f": 120,
+      "g": 2.5,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 350,
+      "g": -2.5,
+      "q": 1.2,
+      "t": 1
+     },
+     {
+      "f": 3000,
+      "g": 2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 10000,
+      "g": 1.5,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "gateAtt": 1,
+    "gateHold": 80,
+    "gateOn": true,
+    "gateRange": -12,
+    "gateRel": 200,
+    "gateThr": -50,
+    "hpFreq": 75,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "BROADCAST VOICE"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 4,
+    "compKnee": 6,
+    "compMakeup": 5,
+    "compOn": true,
+    "compRatio": 4,
+    "compRel": 120,
+    "compThr": -22,
+    "eq": [
+     {
+      "f": 300,
+      "g": -3,
+      "q": 1.2,
+      "t": 1
+     },
+     {
+      "f": 2500,
+      "g": 2.5,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 9000,
+      "g": 1,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "gateAtt": 1,
+    "gateHold": 120,
+    "gateOn": true,
+    "gateRange": -20,
+    "gateRel": 180,
+    "gateThr": -45,
+    "hpFreq": 100,
+    "hpOrder": 4,
+    "limCeil": -1.5,
+    "limOn": true,
+    "limRel": 60,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "GAMING / STREAM MIC"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 8,
+    "compKnee": 6,
+    "compMakeup": 3,
+    "compOn": true,
+    "compRatio": 3,
+    "compRel": 150,
+    "compThr": -20,
+    "eq": [
+     {
+      "f": 250,
+      "g": -3,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 2800,
+      "g": 2,
+      "q": 1,
+      "t": 1
+     }
+    ],
+    "gateAtt": 1,
+    "gateHold": 150,
+    "gateOn": true,
+    "gateRange": -30,
+    "gateRel": 150,
+    "gateThr": -38,
+    "hpFreq": 120,
+    "hpOrder": 4,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "lpFreq": 12000,
+    "lpOrder": 2,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "NOISY ROOM MIC"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 10,
+    "compKnee": 8,
+    "compMakeup": 5,
+    "compOn": true,
+    "compRatio": 3,
+    "compRel": 200,
+    "compThr": -24,
+    "eq": [
+     {
+      "f": 300,
+      "g": -2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 2000,
+      "g": 2.5,
+      "q": 0.9,
+      "t": 1
+     }
+    ],
+    "gateAtt": 1,
+    "gateHold": 100,
+    "gateOn": true,
+    "gateRange": -15,
+    "gateRel": 200,
+    "gateThr": -48,
+    "hpFreq": 110,
+    "hpOrder": 4,
+    "limCeil": -2,
+    "limOn": true,
+    "limRel": 100,
+    "lpFreq": 10000,
+    "lpOrder": 2,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "MEETING / CALL MIC"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 5,
+    "compKnee": 4,
+    "compMakeup": 6,
+    "compOn": true,
+    "compRatio": 4,
+    "compRel": 120,
+    "compThr": -24,
+    "eq": [
+     {
+      "f": 110,
+      "g": 4,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 450,
+      "g": -3,
+      "q": 1.4,
+      "t": 1
+     },
+     {
+      "f": 4000,
+      "g": 2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 11000,
+      "g": 2,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 60,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "DEEP RADIO VOICE"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 15,
+    "compKnee": 12,
+    "compMakeup": 6,
+    "compOn": true,
+    "compRatio": 2,
+    "compRel": 250,
+    "compThr": -30,
+    "eq": [
+     {
+      "f": 150,
+      "g": 1.5,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 3500,
+      "g": -1.5,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 12000,
+      "g": 3,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 50,
+    "hpOrder": 2,
+    "limCeil": -3,
+    "limOn": true,
+    "limRel": 150,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "SOFT / ASMR VOICE"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 5,
+    "compKnee": 6,
+    "compMakeup": 3,
+    "compOn": true,
+    "compRatio": 3,
+    "compRel": 100,
+    "compThr": -16,
+    "eq": [
+     {
+      "f": 250,
+      "g": -2,
+      "q": 1.2,
+      "t": 1
+     },
+     {
+      "f": 5000,
+      "g": 2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 11000,
+      "g": 2,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 95,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 60,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "LIVE SINGING MIC"
+  },
+  {
+   "category": "MIC",
+   "dsp": {
+    "compAtt": 8,
+    "compKnee": 6,
+    "compMakeup": 4,
+    "compOn": true,
+    "compRatio": 3,
+    "compRel": 150,
+    "compThr": -22,
+    "eq": [
+     {
+      "f": 180,
+      "g": -2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 4500,
+      "g": 3,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 10000,
+      "g": 2,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "gateAtt": 1,
+    "gateHold": 100,
+    "gateOn": true,
+    "gateRange": -12,
+    "gateRel": 250,
+    "gateThr": -52,
+    "hpFreq": 90,
+    "hpOrder": 4,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "LAVALIER / INTERVIEW"
+  },
+  {
+   "category": "MOVIE",
+   "dsp": {
+    "compAtt": 20,
+    "compKnee": 10,
+    "compMakeup": 3,
+    "compOn": true,
+    "compRatio": 2,
+    "compRel": 300,
+    "compThr": -26,
+    "eq": [
+     {
+      "f": 250,
+      "g": -1.5,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 2200,
+      "g": 3,
+      "q": 0.8,
+      "t": 1
+     },
+     {
+      "f": 9000,
+      "g": 1,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 60,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 120,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "MOVIE DIALOGUE"
+  },
+  {
+   "category": "MOVIE",
+   "dsp": {
+    "compAtt": 10,
+    "compKnee": 10,
+    "compMakeup": 8,
+    "compOn": true,
+    "compRatio": 4,
+    "compRel": 400,
+    "compThr": -32,
+    "eq": [
+     {
+      "f": 80,
+      "g": -4,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 2500,
+      "g": 3,
+      "q": 0.8,
+      "t": 1
+     }
+    ],
+    "hpFreq": 45,
+    "hpOrder": 2,
+    "limCeil": -6,
+    "limOn": true,
+    "limRel": 150,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "MOVIE NIGHT MODE"
+  },
+  {
+   "category": "MOVIE",
+   "dsp": {
+    "compAtt": 30,
+    "compKnee": 12,
+    "compMakeup": 1,
+    "compOn": true,
+    "compRatio": 1.8,
+    "compRel": 500,
+    "compThr": -14,
+    "eq": [
+     {
+      "f": 60,
+      "g": 4,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 2000,
+      "g": 1,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 10000,
+      "g": 2.5,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 25,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 120,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "CINEMA ROOM"
+  },
+  {
+   "category": "MONITOR",
+   "dsp": {
+    "eq": [
+     {
+      "f": 105,
+      "g": 2,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 3000,
+      "g": -1.5,
+      "q": 2,
+      "t": 1
+     },
+     {
+      "f": 10000,
+      "g": -1,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80
+   },
+   "kind": "chain",
+   "name": "HEADPHONES (WIRED)"
+  },
+  {
+   "category": "MONITOR",
+   "dsp": {
+    "eq": [
+     {
+      "f": 120,
+      "g": -1.5,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 2800,
+      "g": 1.5,
+      "q": 1.2,
+      "t": 1
+     },
+     {
+      "f": 9000,
+      "g": 1.5,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 30,
+    "hpOrder": 2,
+    "limCeil": -2,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "BLUETOOTH EARBUDS"
+  },
+  {
+   "category": "MONITOR",
+   "dsp": {
+    "compAtt": 15,
+    "compKnee": 8,
+    "compMakeup": 1,
+    "compOn": true,
+    "compRatio": 2,
+    "compRel": 200,
+    "compThr": -14,
+    "eq": [
+     {
+      "f": 180,
+      "g": -2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 3000,
+      "g": 1.5,
+      "q": 1,
+      "t": 1
+     }
+    ],
+    "hpFreq": 70,
+    "hpOrder": 4,
+    "limCeil": -1.5,
+    "limOn": true,
+    "limRel": 100,
+    "xoverType": 1
+   },
+   "kind": "chain",
+   "name": "BLUETOOTH SPEAKER"
+  },
+  {
+   "category": "MONITOR",
+   "dsp": {
+    "compAtt": 10,
+    "compKnee": 8,
+    "compMakeup": 3,
+    "compOn": true,
+    "compRatio": 2.5,
+    "compRel": 200,
+    "compThr": -18,
+    "eq": [
+     {
+      "f": 300,
+      "g": -2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 2500,
+      "g": 2,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 8000,
+      "g": 2,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 150,
+    "hpOrder": 4,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 1
+   },
+   "kind": "chain",
+   "name": "LAPTOP SPEAKERS"
+  },
+  {
+   "category": "MUSIC APPS",
+   "dsp": {
+    "eq": [
+     {
+      "f": 90,
+      "g": 1.5,
+      "q": 0.7,
+      "t": 2
+     },
+     {
+      "f": 11000,
+      "g": 1,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80
+   },
+   "kind": "chain",
+   "name": "SPOTIFY LISTENING"
+  },
+  {
+   "category": "MUSIC APPS",
+   "dsp": {
+    "compAtt": 20,
+    "compKnee": 10,
+    "compMakeup": 2,
+    "compOn": true,
+    "compRatio": 2,
+    "compRel": 300,
+    "compThr": -18,
+    "eq": [
+     {
+      "f": 250,
+      "g": -1,
+      "q": 1,
+      "t": 1
+     },
+     {
+      "f": 9000,
+      "g": 2,
+      "q": 0.7,
+      "t": 3
+     }
+    ],
+    "hpFreq": 30,
+    "hpOrder": 2,
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80,
+    "xoverType": 0
+   },
+   "kind": "chain",
+   "name": "YOUTUBE LISTENING"
+  },
+  {
+   "category": "MUSIC APPS",
+   "dsp": {
+    "limCeil": -0.5,
+    "limOn": true,
+    "limRel": 100
+   },
+   "kind": "chain",
+   "name": "TIDAL / HI-RES"
+  },
+  {
+   "category": "MUSIC APPS",
+   "dsp": {
+    "compAtt": 30,
+    "compKnee": 12,
+    "compMakeup": 2,
+    "compOn": true,
+    "compRatio": 1.5,
+    "compRel": 400,
+    "compThr": -20,
+    "eq": [
+     {
+      "f": 80,
+      "g": 1.5,
+      "q": 0.7,
+      "t": 2
+     }
+    ],
+    "limCeil": -1,
+    "limOn": true,
+    "limRel": 80
+   },
+   "kind": "chain",
+   "name": "APPLE MUSIC LISTENING"
+  },
+  {
    "bands": [
     {
      "freq": 90,

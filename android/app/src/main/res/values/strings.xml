@@ -255,6 +255,7 @@
     <string name="lm_apps_stop">STOP APPS</string>
     <string name="lm_apps_stopped">Other apps\' audio stopped.</string>
     <string name="lm_update_key">UPDATE</string>
+    <string name="lm_auto_monitor">OUTPUT DETECTED: %1$s monitor on the master</string>
     <string name="sp_key">SPOTIFY</string>
     <string name="sp_hint">Search songs, albums, playlists</string>
     <string name="sp_signin">SIGN IN</string>

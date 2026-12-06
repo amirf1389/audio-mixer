@@ -189,6 +189,7 @@ class LocalMixerActivity : FitActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { getSystemService(android.media.AudioManager::class.java)?.registerAudioDeviceCallback(outWatch, android.os.Handler(mainLooper)) }   // OUTPUT AUTO-DETECT
         if (savedInstanceState == null) AppUpdater.checkOnStart(this)   // AUTO UPDATES (at most once per 12 h)
         migrate(prefs())   // old saves (2 inputs, the decks on strips 2-9) before anything reads them
         runCatching { Engine.setDirs(filesDir.absolutePath, cacheDir.absolutePath, cacheDir.absolutePath) }
@@ -606,6 +607,27 @@ class LocalMixerActivity : FitActivity() {
             engine?.let { e -> for (slot in 0 until Engine.MAX_INSERTS) { val f = c.slots.getOrNull(slot); e.insert(s, slot, f?.kind ?: ""); f?.params?.forEach { (id, v) -> e.insertSet(s, slot, id, v) } } } }
         render()
     }
+    // ---- OUTPUT AUTO-DETECT (1.27.3.15): wired headphones, Bluetooth or the phone speaker -> the matching MONITOR chain on the MASTER.
+    // Only while the master holds nothing, or a chain this put there (a rack set by hand is never replaced); off with the pref autoMonitor.
+    private val outWatch = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(d: Array<out android.media.AudioDeviceInfo>) = autoMonitor()
+        override fun onAudioDevicesRemoved(d: Array<out android.media.AudioDeviceInfo>) = autoMonitor() }
+    private fun activeOutputType(): Int {
+        val am = getSystemService(android.media.AudioManager::class.java) ?: return -1
+        val outs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+        val order = listOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, 22, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26, 27, android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        return order.firstOrNull { it in outs } ?: -1   // Android plays to the first of these that is connected
+    }
+    internal fun autoMonitor() {
+        val p = prefs(); if (!p.getBoolean("autoMonitor", true)) return
+        val c = LocalChains.monitorFor(activeOutputType()) ?: return
+        val cur = p.getString("chain-1", "").orEmpty(); val rack = p.getString(rackKey(-1), "").orEmpty().split('|').filter { it.isNotEmpty() }
+        if (cur == c.id) return
+        if (rack.isNotEmpty() && !cur.startsWith("mon_")) return   // the user's own master rack stays
+        LocalChains.save(p, -1, c, Engine.MAX_INSERTS)
+        engine?.let { e -> for (slot in 0 until Engine.MAX_INSERTS) { val f = c.slots.getOrNull(slot); e.insert(-1, slot, f?.kind ?: ""); f?.params?.forEach { (id, v) -> e.insertSet(-1, slot, id, v) } } }
+        android.widget.Toast.makeText(this, getString(R.string.lm_auto_monitor, c.title), android.widget.Toast.LENGTH_SHORT).show()
+    }
     // ---- FX+ : a channel's (input s, deck 100 + d, master -1) compressor, limiter, gate and de-esser in the engine, from a key under its fader
     private var fxDialog: android.app.AlertDialog? = null
     private fun fxStrips(ch: Int): List<Int> = if (ch < 0) listOf(-1) else chStrips(ch)
@@ -717,9 +739,9 @@ class LocalMixerActivity : FitActivity() {
         for (d in 0 until DECKS) faders[100 + d]?.apply { val l = deckStrip(d); val m = maxOf(p.getOrElse(l) { 0f }, p.getOrElse(l + 1) { 0f }); level = lvl(m); clip = m >= 1f }
         faders[-1]?.apply { val m = maxOf(p.getOrElse(STRIPS) { 0f }, p.getOrElse(STRIPS + 1) { 0f }); level = lvl(m); clip = m >= 1f }
     }
-    override fun onResume() { super.onResume(); val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
+    override fun onResume() { super.onResume(); autoMonitor(); val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     private var miniUrl: String? = null
-    override fun onDestroy() { if (isFinishing && AppCapture.running) AppCapture.stop(this)   // APPS AUDIO never outlives the mixer
+    override fun onDestroy() { runCatching { getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(outWatch) }; if (isFinishing && AppCapture.running) AppCapture.stop(this)   // APPS AUDIO never outlives the mixer
         fxDialog?.dismiss(); fxDialog = null; if (QuickMaster.listener === quickHook) QuickMaster.listener = null; stopTone(); closeMini(); deckVideo?.close(); stopRec(); decks.forEach { it.release() }; stopAudio(); runCatching { engine?.close() }; super.onDestroy() }
 
     // ---- DECKS

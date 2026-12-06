@@ -2,6 +2,21 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.15",
+   "date": "2026-12-07",
+   "title": "1.27.3.15: mic pack, movie scenes, music-app presets, output auto-detect",
+   "items": [
+    "PRESETS · MIC pack: BROADCAST VOICE, GAMING / STREAM, NOISY ROOM, MEETING / CALL, DEEP RADIO, SOFT / ASMR, LIVE SINGING, LAVALIER / INTERVIEW",
+    "PRESETS · MOVIE scenes: MOVIE DIALOGUE, MOVIE NIGHT MODE, CINEMA ROOM",
+    "PRESETS · MUSIC APPS: SPOTIFY, YOUTUBE, TIDAL / HI-RES, APPLE MUSIC listening (each service plays at its own loudness)",
+    "PRESETS · MONITOR: HEADPHONES (WIRED), BLUETOOTH EARBUDS, BLUETOOTH SPEAKER, LAPTOP SPEAKERS",
+    "MIXER (Android) · OUTPUT AUTO-DETECT: wired headphones, Bluetooth or the phone speaker put the matching monitor chain on the master (never over a rack set by hand)",
+    "SMOOTH · a Bluetooth output opens with at least 512 frames, so it does not crackle; wired and ASIO keep their buffer",
+    "THEMES · MIDNIGHT, CRIMSON, SONGKET (black and gold) and NEON",
+    "LOUDNESS · TIKTOK LIVE (-15 LUFS) and TIKTOK BOX (-23 LUFS) master targets; TIKTOK AUTO: while TikTok LIVE Studio is open the master target is TIKTOK LIVE, and the earlier one comes back when it closes (also settable from the remote / web API)"
+   ]
+  },
+  {
    "version": "1.27.3.14",
    "date": "2026-12-06",
    "title": "1.27.3.14: Spotify search in the AmF X1 Mixer",

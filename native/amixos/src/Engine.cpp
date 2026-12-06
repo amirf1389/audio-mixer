@@ -129,6 +129,7 @@ Engine::Engine(QObject* parent) : QObject(parent) {
   taps_.b.store(&scope_); sources_.b.store(&gen_);   // removed plug-ins die on the UI thread, after the audio thread has let go
   QTimer::singleShot(0, this, [this] { startupScan(); });   // after the window is up: the first scan never delays the start
   connect(&timer_, &QTimer::timeout, this, &Engine::tick);
+  connect(&tiktok_, &QTimer::timeout, this, &Engine::watchTikTok); tiktok_.start(5000);   // TIKTOK AUTO (cheap: one process list every 5 s)
   for (const QString& s : settings_.value("xlr/auto").toStringList()) { bool ok = false; const int i = s.toInt(&ok); if (ok && i >= 0 && i < kStrips) xlrAuto_[static_cast<std::size_t>(i)] = true; }   // XLR AUTO: the channels that follow the live port
   portClock_.start();
   tick();
@@ -318,7 +319,11 @@ bool Engine::open(const QString& backend, const QString& inDevice, const QString
   if (micAccessOff() && inCh > 0 && backend != "asio" && isMicrophoneInput(inDev)) { inCh = 0; inDev.clear(); micOffNote_ = QStringLiteral("MIC ACCESS OFF: no microphone is opened on Windows audio. Outputs only."); }
   rt_ = std::make_unique<am::Runtime>(kStrips);
   am::DeviceConfig cfg; cfg.backend = backend.isEmpty() ? "auto" : backend.toStdString(); cfg.bits = openBits_; if (openExclusive_) cfg.exclusive = true; cfg.inDevice = inDev.toStdString(); cfg.outDevice = outDevice.toStdString();
-  cfg.sampleRate = sampleRate > 0 ? sampleRate : 48000; cfg.frames = static_cast<unsigned>(frames > 0 ? frames : 256); blockFrames_ = static_cast<int>(cfg.frames); cfg.inChannels = inCh; cfg.outChannels = outChannels;
+  cfg.sampleRate = sampleRate > 0 ? sampleRate : 48000; cfg.frames = static_cast<unsigned>(frames > 0 ? frames : 256);
+  // SMOOTH ON BLUETOOTH (1.27.3.15): Bluetooth asks for audio in large bursts, so a small buffer drops out (crackles); at least 512 frames
+  // there. Bluetooth already plays 150-300 ms late, so the extra ~5 ms is not heard. Wired outputs and ASIO keep the buffer that was set.
+  if (backend != "asio" && outIsBluetooth(outDevice) && cfg.frames < 512) cfg.frames = 512;
+  blockFrames_ = static_cast<int>(cfg.frames); cfg.inChannels = inCh; cfg.outChannels = outChannels;
   devIn_ = std::clamp(inCh, 0, kStrips); devOut_ = std::clamp(outChannels, 0, kOutputs);
   secureInputFor(cfg); inChannels = cfg.inChannels;
   std::string err; nullInputFor(cfg); rememberDeviceNames(cfg.backend, cfg.inDevice, cfg.outDevice);
@@ -1325,8 +1330,10 @@ QVariantMap Engine::loudState() const {
 void Engine::setLoud(const QVariantMap& c) {
   if (c.contains("masterOn")) loudUi_.masterOn = c.value("masterOn").toBool();
   if (c.contains("preset")) { const QString p = c.value("preset").toString().toUpper();
+    // TIKTOK LIVE -15 LUFS (a live stream), TIKTOK BOX -23 (the quieter box / background bed under a host's voice)
     if (p == QLatin1String("STREAMING")) loudUi_.masterTarget = -14; else if (p == QLatin1String("PODCAST")) loudUi_.masterTarget = -16; else if (p == QLatin1String("BROADCAST")) loudUi_.masterTarget = -23;
-    loudUi_.preset = p == QLatin1String("STREAMING") || p == QLatin1String("PODCAST") || p == QLatin1String("BROADCAST") ? p : QStringLiteral("CUSTOM"); }
+    else if (p == QLatin1String("TIKTOK LIVE")) loudUi_.masterTarget = -15; else if (p == QLatin1String("TIKTOK BOX")) loudUi_.masterTarget = -23;
+    loudUi_.preset = p == QLatin1String("STREAMING") || p == QLatin1String("PODCAST") || p == QLatin1String("BROADCAST") || p == QLatin1String("TIKTOK LIVE") || p == QLatin1String("TIKTOK BOX") ? p : QStringLiteral("CUSTOM"); }
   if (c.contains("masterTarget")) { loudUi_.masterTarget = std::clamp(c.value("masterTarget").toDouble(), -30.0, -8.0); if (!c.contains("preset")) loudUi_.preset = QStringLiteral("CUSTOM"); }
   if (c.contains("range")) loudUi_.range = std::clamp(c.value("range").toDouble(), 0.0, 20.0);
   if (c.contains("speed")) { const QString sp = c.value("speed").toString().toLower();   // slow 1.5 / 3, medium 3 / 6, fast 6 / 12 dB/s (up / down)
@@ -2399,6 +2406,27 @@ const Factory kFactory[] = {
   {"PA MAIN (FULL RANGE)", "LIVE", R"({"hpOrder":4,"hpFreq":40,"xoverType":1,"eq":[{"t":1,"f":250,"q":1.0,"g":-2},{"t":1,"f":2500,"q":1.4,"g":-1.5}],"limOn":true,"limCeil":-1,"limRel":100})"},
   {"STAGE MONITOR", "LIVE", R"({"hpOrder":4,"hpFreq":100,"xoverType":1,"eq":[{"t":6,"f":315,"q":8,"g":0},{"t":6,"f":2500,"q":8,"g":0},{"t":1,"f":4000,"q":1.0,"g":-2}],"limOn":true,"limCeil":-2,"limRel":60})"},
   {"TELEPHONE", "EFFECT", R"({"hpOrder":4,"hpFreq":300,"xoverType":0,"lpOrder":4,"lpFreq":3400,"eq":[{"t":1,"f":1500,"q":1.0,"g":4}],"compOn":true,"compThr":-20,"compRatio":8,"compKnee":2,"compAtt":1,"compRel":60,"compMakeup":4})"},
+  // MIC PACK, MOVIE SCENES and MONITOR presets (1.27.3.15): the MONITOR ones are also what OUTPUT AUTO-DETECT loads for a headphone / BT device
+  {"BROADCAST VOICE", "MIC", R"({"hpOrder":2,"hpFreq":75,"xoverType":0,"eq":[{"t":2,"f":120,"q":0.7,"g":2.5},{"t":1,"f":350,"q":1.2,"g":-2.5},{"t":1,"f":3000,"q":1.0,"g":2},{"t":3,"f":10000,"q":0.7,"g":1.5}],"gateOn":true,"gateThr":-50,"gateRange":-12,"gateAtt":1,"gateHold":80,"gateRel":200,"compOn":true,"compThr":-20,"compRatio":3.5,"compKnee":6,"compAtt":6,"compRel":150,"compMakeup":4,"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"GAMING / STREAM MIC", "MIC", R"({"hpOrder":4,"hpFreq":100,"xoverType":0,"eq":[{"t":1,"f":300,"q":1.2,"g":-3},{"t":1,"f":2500,"q":1.0,"g":2.5},{"t":3,"f":9000,"q":0.7,"g":1}],"gateOn":true,"gateThr":-45,"gateRange":-20,"gateAtt":1,"gateHold":120,"gateRel":180,"compOn":true,"compThr":-22,"compRatio":4,"compKnee":6,"compAtt":4,"compRel":120,"compMakeup":5,"limOn":true,"limCeil":-1.5,"limRel":60})"},
+  {"NOISY ROOM MIC", "MIC", R"({"hpOrder":4,"hpFreq":120,"xoverType":0,"lpOrder":2,"lpFreq":12000,"eq":[{"t":1,"f":250,"q":1.0,"g":-3},{"t":1,"f":2800,"q":1.0,"g":2}],"gateOn":true,"gateThr":-38,"gateRange":-30,"gateAtt":1,"gateHold":150,"gateRel":150,"compOn":true,"compThr":-20,"compRatio":3,"compKnee":6,"compAtt":8,"compRel":150,"compMakeup":3,"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"MEETING / CALL MIC", "MIC", R"({"hpOrder":4,"hpFreq":110,"xoverType":0,"lpOrder":2,"lpFreq":10000,"eq":[{"t":1,"f":300,"q":1.0,"g":-2},{"t":1,"f":2000,"q":0.9,"g":2.5}],"gateOn":true,"gateThr":-48,"gateRange":-15,"gateAtt":1,"gateHold":100,"gateRel":200,"compOn":true,"compThr":-24,"compRatio":3,"compKnee":8,"compAtt":10,"compRel":200,"compMakeup":5,"limOn":true,"limCeil":-2,"limRel":100})"},
+  {"DEEP RADIO VOICE", "MIC", R"({"hpOrder":2,"hpFreq":60,"xoverType":0,"eq":[{"t":2,"f":110,"q":0.7,"g":4},{"t":1,"f":450,"q":1.4,"g":-3},{"t":1,"f":4000,"q":1.0,"g":2},{"t":3,"f":11000,"q":0.7,"g":2}],"compOn":true,"compThr":-24,"compRatio":4,"compKnee":4,"compAtt":5,"compRel":120,"compMakeup":6,"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"SOFT / ASMR VOICE", "MIC", R"({"hpOrder":2,"hpFreq":50,"xoverType":0,"eq":[{"t":2,"f":150,"q":0.7,"g":1.5},{"t":1,"f":3500,"q":1.0,"g":-1.5},{"t":3,"f":12000,"q":0.7,"g":3}],"compOn":true,"compThr":-30,"compRatio":2,"compKnee":12,"compAtt":15,"compRel":250,"compMakeup":6,"limOn":true,"limCeil":-3,"limRel":150})"},
+  {"LIVE SINGING MIC", "MIC", R"({"hpOrder":2,"hpFreq":95,"xoverType":0,"eq":[{"t":1,"f":250,"q":1.2,"g":-2},{"t":1,"f":5000,"q":1.0,"g":2},{"t":3,"f":11000,"q":0.7,"g":2}],"compOn":true,"compThr":-16,"compRatio":3,"compKnee":6,"compAtt":5,"compRel":100,"compMakeup":3,"limOn":true,"limCeil":-1,"limRel":60})"},
+  {"LAVALIER / INTERVIEW", "MIC", R"({"hpOrder":4,"hpFreq":90,"xoverType":0,"eq":[{"t":1,"f":180,"q":1.0,"g":-2},{"t":1,"f":4500,"q":1.0,"g":3},{"t":3,"f":10000,"q":0.7,"g":2}],"gateOn":true,"gateThr":-52,"gateRange":-12,"gateAtt":1,"gateHold":100,"gateRel":250,"compOn":true,"compThr":-22,"compRatio":3,"compKnee":6,"compAtt":8,"compRel":150,"compMakeup":4,"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"MOVIE DIALOGUE", "MOVIE", R"({"hpOrder":2,"hpFreq":60,"xoverType":0,"eq":[{"t":1,"f":250,"q":1.0,"g":-1.5},{"t":1,"f":2200,"q":0.8,"g":3},{"t":3,"f":9000,"q":0.7,"g":1}],"compOn":true,"compThr":-26,"compRatio":2,"compKnee":10,"compAtt":20,"compRel":300,"compMakeup":3,"limOn":true,"limCeil":-1,"limRel":120})"},
+  {"MOVIE NIGHT MODE", "MOVIE", R"({"hpOrder":2,"hpFreq":45,"xoverType":0,"eq":[{"t":2,"f":80,"q":0.7,"g":-4},{"t":1,"f":2500,"q":0.8,"g":3}],"compOn":true,"compThr":-32,"compRatio":4,"compKnee":10,"compAtt":10,"compRel":400,"compMakeup":8,"limOn":true,"limCeil":-6,"limRel":150})"},
+  {"CINEMA ROOM", "MOVIE", R"({"hpOrder":2,"hpFreq":25,"xoverType":0,"eq":[{"t":2,"f":60,"q":0.7,"g":4},{"t":1,"f":2000,"q":1.0,"g":1},{"t":3,"f":10000,"q":0.7,"g":2.5}],"compOn":true,"compThr":-14,"compRatio":1.8,"compKnee":12,"compAtt":30,"compRel":500,"compMakeup":1,"limOn":true,"limCeil":-1,"limRel":120})"},
+  {"HEADPHONES (WIRED)", "MONITOR", R"({"eq":[{"t":2,"f":105,"q":0.7,"g":2},{"t":1,"f":3000,"q":2.0,"g":-1.5},{"t":3,"f":10000,"q":0.7,"g":-1}],"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"BLUETOOTH EARBUDS", "MONITOR", R"({"hpOrder":2,"hpFreq":30,"xoverType":0,"eq":[{"t":2,"f":120,"q":0.7,"g":-1.5},{"t":1,"f":2800,"q":1.2,"g":1.5},{"t":3,"f":9000,"q":0.7,"g":1.5}],"limOn":true,"limCeil":-2,"limRel":80})"},
+  {"BLUETOOTH SPEAKER", "MONITOR", R"({"hpOrder":4,"hpFreq":70,"xoverType":1,"eq":[{"t":1,"f":180,"q":1.0,"g":-2},{"t":1,"f":3000,"q":1.0,"g":1.5}],"compOn":true,"compThr":-14,"compRatio":2,"compKnee":8,"compAtt":15,"compRel":200,"compMakeup":1,"limOn":true,"limCeil":-1.5,"limRel":100})"},
+  {"LAPTOP SPEAKERS", "MONITOR", R"({"hpOrder":4,"hpFreq":150,"xoverType":1,"eq":[{"t":1,"f":300,"q":1.0,"g":-2},{"t":1,"f":2500,"q":1.0,"g":2},{"t":3,"f":8000,"q":0.7,"g":2}],"compOn":true,"compThr":-18,"compRatio":2.5,"compKnee":8,"compAtt":10,"compRel":200,"compMakeup":3,"limOn":true,"limCeil":-1,"limRel":80})"},
+  // MUSIC APPS: a listening sound per service (Spotify -14 LUFS, Apple Music -16, YouTube mixed, TIDAL hi-res kept clean)
+  {"SPOTIFY LISTENING", "MUSIC APPS", R"({"eq":[{"t":2,"f":90,"q":0.7,"g":1.5},{"t":3,"f":11000,"q":0.7,"g":1}],"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"YOUTUBE LISTENING", "MUSIC APPS", R"({"hpOrder":2,"hpFreq":30,"xoverType":0,"eq":[{"t":1,"f":250,"q":1.0,"g":-1},{"t":3,"f":9000,"q":0.7,"g":2}],"compOn":true,"compThr":-18,"compRatio":2,"compKnee":10,"compAtt":20,"compRel":300,"compMakeup":2,"limOn":true,"limCeil":-1,"limRel":80})"},
+  {"TIDAL / HI-RES", "MUSIC APPS", R"({"limOn":true,"limCeil":-0.5,"limRel":100})"},
+  {"APPLE MUSIC LISTENING", "MUSIC APPS", R"({"eq":[{"t":2,"f":80,"q":0.7,"g":1.5}],"compOn":true,"compThr":-20,"compRatio":1.5,"compKnee":12,"compAtt":30,"compRel":400,"compMakeup":2,"limOn":true,"limCeil":-1,"limRel":80})"},
 };
 }  // namespace
 QVariantList Engine::presets() const {
@@ -2531,4 +2559,24 @@ void Engine::cough(const QVariantList& strips, bool down) {
   static std::map<int, bool> held;   // the strips' mute before COUGH went down
   if (down) { for (const QVariant& v : strips) { const int s = v.toInt(); if (s < 0 || s >= kStrips || held.count(s)) continue; held[s] = strips_[static_cast<std::size_t>(s)].mute; setMute(s, true); } }
   else { for (const auto& [s, was] : held) setMute(s, was); held.clear(); }
+}
+
+// TIKTOK AUTO (1.27.3.15): while TikTok LIVE Studio runs, the master loudness target is TIKTOK LIVE (-15 LUFS); when it closes the target the
+// user had comes back. Only the process list is read (names, nothing inside other programs). Off with loud/tiktokAuto = false.
+#ifdef _WIN32
+#include <windows.h>
+#include <tlhelp32.h>
+static bool tiktokStudioRunning() {
+  HANDLE h = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); if (h == INVALID_HANDLE_VALUE) return false;
+  PROCESSENTRY32W e{}; e.dwSize = sizeof e; bool hit = false;
+  for (BOOL ok = Process32FirstW(h, &e); ok && !hit; ok = Process32NextW(h, &e)) { const QString n = QString::fromWCharArray(e.szExeFile).toLower(); hit = n.startsWith(QLatin1String("tiktok live studio")) || n == QLatin1String("tiktoklivestudio.exe"); }
+  CloseHandle(h); return hit; }
+#else
+static bool tiktokStudioRunning() { return false; }
+#endif
+void Engine::watchTikTok() {
+  if (!settings_.value("loud/tiktokAuto", true).toBool()) return;
+  const bool on = tiktokStudioRunning(); if (on == tiktokOn_) return; tiktokOn_ = on;
+  if (on) { loudBefore_ = loudUi_.preset; setLoud({{"preset", QStringLiteral("TIKTOK LIVE")}}); emit hotplug(true, QStringLiteral("TikTok LIVE Studio: master loudness TIKTOK LIVE -15 LUFS")); }
+  else if (loudUi_.preset == QLatin1String("TIKTOK LIVE")) { setLoud({{"preset", loudBefore_.isEmpty() ? QStringLiteral("STREAMING") : loudBefore_}}); }
 }
