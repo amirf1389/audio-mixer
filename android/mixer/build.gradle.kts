@@ -66,6 +66,9 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // SPOTIFY App Remote SDK 0.8.0 (spotify/android-sdk, Apache 2.0, the AAR in app/libs): controls the Spotify app on this phone
+    implementation(files("../app/libs/spotify-app-remote-release-0.8.0.aar"))
+    implementation("com.google.code.gson:gson:2.10.1")
 }
 
 val copyReleaseFeed = tasks.register<Copy>("copyReleaseFeed") { from(rootProject.file("../releases/features.json")); into(layout.buildDirectory.dir("generated/feed")) }

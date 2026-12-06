@@ -74,6 +74,9 @@ dependencies {
     implementation("androidx.media3:media3-common:1.4.1")
     // SCAN QR: Google's code scanner runs inside Play services and returns only the scanned text (no camera permission for this app)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // SPOTIFY App Remote SDK 0.8.0 (spotify/android-sdk, Apache 2.0, the AAR in app/libs): controls the Spotify app on this phone
+    implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
+    implementation("com.google.code.gson:gson:2.10.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")

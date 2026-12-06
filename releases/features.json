@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.14",
+   "date": "2026-12-06",
+   "title": "1.27.3.14: Spotify search in the AmF X1 Mixer",
+   "items": [
+    "MIXER · ♫ SPOTIFY key: sign in with Spotify, search songs, albums and playlists; a tap plays it in the mix page's embedded player, ↗ opens it in the Spotify app",
+    "SECURITY · sign-in with PKCE (no secret in the app), the token only in the app's private storage, SIGN OUT forgets it; the player stays the locked-down embedded one",
+    "MIXER · ↗ plays a result in the Spotify app through Spotify's App Remote SDK 0.8.0 (Apache 2.0), with ⏮ ⏯ ⏭ and what it plays; sign-in returns over https (App Link via the portal's assetlinks.json)"
+   ]
+  },
+  {
    "version": "1.27.3.13",
    "date": "2026-12-06",
    "title": "1.27.3.13: your own domain first, ngrok as the backup",
