@@ -2,6 +2,16 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.16",
+   "date": "2026-12-07",
+   "title": "1.27.3.16: AUTO CHANNELS and a bigger ROUTING page",
+   "items": [
+    "AUTO CHANNELS (on by default): a music, video or call program that starts playing (Spotify, TIDAL, Apple Music, a browser / YouTube, VLC / Netflix, Discord / Zoom / Teams / WhatsApp) gets its own stereo pair of channels after the device's inputs, named, with the matching preset; never over a channel in use; AUTO CHANNELS on the ROUTING page turns it off",
+    "ROUTING · ZOOM 1x / 1.5x / 2x (1.5x to start): bigger matrices and dots",
+    "MIXER · APP CONTROLS: every program on its own channels (Spotify, Apple Music, YouTube / YT Music, TIDAL ...) shows its name, its channels and ⏮ ⏯ ⏭ on the MIXER page; the keys go to that program's own window (Windows media commands)"
+   ]
+  },
+  {
    "version": "1.27.3.15",
    "date": "2026-12-07",
    "title": "1.27.3.15: mic pack, movie scenes, music-app presets, output auto-detect",
