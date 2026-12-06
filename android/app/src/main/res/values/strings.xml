@@ -256,6 +256,12 @@
     <string name="lm_apps_stopped">Other apps\' audio stopped.</string>
     <string name="lm_update_key">UPDATE</string>
     <string name="lm_auto_monitor">OUTPUT DETECTED: %1$s monitor on the master</string>
+    <string name="mf_key">FIND MUSIC</string>
+    <string name="mf_title">FIND MUSIC</string>
+    <string name="mf_hint">Song, artist or album</string>
+    <string name="mf_note">Type once, then tap a service: the song opens in its own app, no link needed. Turn on APPS AUDIO to bring it onto a fader.</string>
+    <string name="mf_open_in">Open in %1$s</string>
+    <string name="mf_spotify_here">SEARCH SPOTIFY IN THE MIXER</string>
     <string name="sp_key">SPOTIFY</string>
     <string name="sp_hint">Search songs, albums, playlists</string>
     <string name="sp_signin">SIGN IN</string>

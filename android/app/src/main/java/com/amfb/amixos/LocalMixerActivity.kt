@@ -233,6 +233,9 @@ class LocalMixerActivity : FitActivity() {
             // session, the capture notification while it runs, never recorded or saved, and stopped when the mixer is closed
             appRow.addView(PadButton(this, if (AppCapture.running) "■ " + getString(R.string.lm_apps_stop) else "🔒 " + getString(R.string.lm_apps_key), if (AppCapture.running) ConsoleUi.RED else cyan, 11f).apply { contentDescription = "appsAudio"; on = AppCapture.running
                 layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { appsAudio() } })
+            // FIND MUSIC: one search opened in Spotify, Apple Music, TIDAL, Deezer or YouTube Music (their own apps)
+            appRow.addView(PadButton(this, "🔍 " + getString(R.string.mf_key), android.graphics.Color.parseColor("#E8B84A"), 11f).apply { contentDescription = "findMusicKey"
+                layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { startActivity(android.content.Intent(this@LocalMixerActivity, MusicFindActivity::class.java)) } })
             // SPOTIFY: search, then the result plays in the embedded player on this page (signed in with Spotify; nothing else is stored)
             appRow.addView(PadButton(this, "♫ " + getString(R.string.sp_key), android.graphics.Color.parseColor("#1ED760"), 11f).apply { contentDescription = "spotifyKey"
                 layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { startActivity(android.content.Intent(this@LocalMixerActivity, SpotifyActivity::class.java)) } })
