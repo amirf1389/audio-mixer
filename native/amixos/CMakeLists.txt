@@ -64,6 +64,7 @@ qt_add_qml_module(amixos
         qml/NoticeCenter.qml
         qml/VuMeter.qml
         qml/RoutingPage.qml
+        qml/PlugsPage.qml
         qml/LicensePage.qml
         qml/ArrangePage.qml
         qml/EffectsPage.qml
