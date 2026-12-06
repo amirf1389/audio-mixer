@@ -17,6 +17,11 @@ QtObject {
         plum:      { obsidian: "#160b17", deep: "#100711", chrome: "#1c0f1e", card: "#241326", cardRaised: "#321b35", head: "#4a1f4d", ink: "#fbf0fc", muted: "#dcbfe0", dim: "#b896bc", accent: "#c084fc" },
         // COCKPIT: a glass-cockpit flight deck look: matte grey-blue panels, square backlit push-keys (white legend when off; a lit bar in
         // green ON, amber WARN / MUTE / CLIP, cyan SELECTED), throttle-grey fader caps, green / amber / red meters. An original look.
+        // 1.27.3.15: MIDNIGHT (deep blue-black, studio night), CRIMSON (dark red, live stage), SONGKET (black and woven gold), NEON (dark violet, magenta accent)
+        midnight:  { obsidian: "#0a0d18", deep: "#070912", chrome: "#0e1222", card: "#121830", cardRaised: "#1a2242", head: "#1f2a55", ink: "#eef1ff", muted: "#b6bfe6", dim: "#97a2d0", accent: "#7c9cff" },
+        crimson:   { obsidian: "#1a0809", deep: "#130506", chrome: "#220b0d", card: "#2a0e11", cardRaised: "#3a1418", head: "#5c1a20", ink: "#fff1f2", muted: "#f0c2c6", dim: "#d99ba1", accent: "#ff5a6e" },
+        songket:   { obsidian: "#120f08", deep: "#0c0a05", chrome: "#18140b", card: "#1e190e", cardRaised: "#2a2314", head: "#4a3a12", ink: "#fff8e6", muted: "#e8d6a8", dim: "#cdb680", accent: "#e8b84a" },
+        neon:      { obsidian: "#0f0a19", deep: "#0a0611", chrome: "#140d22", card: "#1a102c", cardRaised: "#24173c", head: "#3a1d5e", ink: "#f8f0ff", muted: "#d4c2f0", dim: "#b49cd8", accent: "#ff4fd8" },
         cockpit:   { obsidian: "#151a1f", deep: "#0e1216", chrome: "#1a2027", card: "#1c2329", cardRaised: "#252e36", head: "#2c3640", ink: "#f4f7fa", muted: "#c3ccd5", dim: "#9eaab6", accent: "#22d3ee" } })
     readonly property var pal: dark && schemes[scheme] !== undefined ? schemes[scheme] : null
     readonly property bool cockpit: pal !== null && scheme === "cockpit"   // the push-key style: square keys, matte bezels, lit legends

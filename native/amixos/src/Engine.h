@@ -981,6 +981,7 @@ class Engine : public QObject {
   bool sysFast_ = true, sysEco_ = true, sysTrim_ = true; QString lastTrim_; void minimisedTrim();
   bool askedMic_ = false;   // INPUT: MIC pressed: the user asked for the microphone, so the automatic headset rule does not take it away
   struct Dock { QWindow* win = nullptr; std::shared_ptr<am::host::Plugin> pl; int strip = -1, slot = -1; QPointer<QQuickItem> area; } dock_; QTimer dockTimer_; void placeDock();
+  QTimer tiktok_; QString loudBefore_; bool tiktokOn_ = false; void watchTikTok();   // TIKTOK AUTO: TikTok LIVE Studio open -> TIKTOK LIVE -15 LUFS
   QTimer timer_; QTimer hotplug_; std::string fingerprint_; bool simulated_ = false;
   // HOT-PLUG WHILE CAPTURING: the system's notifications (devWatch_) mark devMon_ and poll at once (devNotify_ debounces a burst); the
   // fingerprint runs on its own short thread (never behind a stuck audio-service job); a rescan asked during a scan runs right after it

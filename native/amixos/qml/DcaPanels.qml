@@ -115,7 +115,7 @@ Item {
             RowLayout { Layout.fillWidth: true; spacing: 4
                 Text { text: i18n.t("MASTER TARGET", i18n.lang); color: Theme.muted; font.family: Theme.mono; font.pixelSize: 8; font.bold: true; Layout.preferredWidth: 96 }
                 Chip { objectName: "loudMasterOn"; label: loudPop.ls.masterOn ? i18n.t("ON", i18n.lang) : i18n.t("OFF", i18n.lang); on: loudPop.ls.masterOn; tint: Theme.emerald; onHit: engine.setLoud({ masterOn: !loudPop.ls.masterOn }) }
-                Repeater { model: [["STREAMING", -14], ["PODCAST", -16], ["BROADCAST", -23]]
+                Repeater { model: [["STREAMING", -14], ["PODCAST", -16], ["BROADCAST", -23], ["TIKTOK LIVE", -15], ["TIKTOK BOX", -23]]
                     delegate: Chip { objectName: "loudPreset_" + modelData[0]; label: i18n.t(modelData[0], i18n.lang) + " " + modelData[1]; on: loudPop.ls.preset === modelData[0]; tint: Theme.cyan; onHit: engine.setLoud({ preset: modelData[0] }) } }
                 Chip { objectName: "loudPreset_CUSTOM"; label: i18n.t("CUSTOM", i18n.lang); on: loudPop.ls.preset === "CUSTOM"; tint: Theme.cyan; onHit: engine.setLoud({ masterTarget: loudPop.ls.masterTarget }) }
                 Text { text: Number(loudPop.ls.masterTarget).toFixed(0) + " LUFS"; color: Theme.ink; font.family: Theme.mono; font.pixelSize: 8; font.bold: true } }
