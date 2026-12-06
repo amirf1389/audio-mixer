@@ -24,6 +24,13 @@
         <activity android:name=".CalculatorActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" android:label="@string/settings" />
         <activity android:name=".MediaActivity" android:exported="false" />
+        <!-- SPOTIFY: search (sign in with Spotify, PKCE, no scopes) and play in the embedded player; the sign-in returns over https to the
+             portal's /spotify-callback, a verified App Link (the portal's /.well-known/assetlinks.json) that opens straight here -->
+        <activity android:name=".SpotifyActivity" android:exported="false" android:launchMode="singleTop" />
+        <activity android:name=".SpotifyCallbackActivity" android:exported="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="nonimperialistically-sappy-susannah.ngrok-free.dev" android:path="/spotify-callback" /></intent-filter>
+        </activity>
         <!-- PLAY: lets Android list the phone's media sessions (no notification is read, nothing is recorded) -->
         <service android:name=".MediaListener" android:label="@string/play_listener_label" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
