@@ -2,6 +2,15 @@
  "_": "The feature feed: newest first. scripts/make-update.js embeds it in the signed update.json; the console shows a NEW badge for entries newer than the version last looked at. Edit with tools/release-manager.html (opened from disk, never put on the website) or by hand, then run node scripts/make-update.js.",
  "features": [
   {
+   "version": "1.27.3.13",
+   "date": "2026-12-06",
+   "title": "1.27.3.13: your own domain first, ngrok as the backup",
+   "items": [
+    "SECURITY · licences and updates use amirfakhribadri.my first (licence. and ota.) as soon as it answers, by itself; the shared ngrok-free.dev name (flagged by a few engines because of other people's phishing on it) stays only as the backup, then GitHub",
+    "ANDROID · both apps check ota.amirfakhribadri.my first, then the ngrok address, then GitHub; licence links switch to licence.amirfakhribadri.my once it answers"
+   ]
+  },
+  {
    "version": "1.27.3.12",
    "date": "2026-12-06",
    "title": "1.27.3.12: a cleaner setup for security tools",

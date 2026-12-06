@@ -111,7 +111,9 @@ object AppUpdater {
     fun check(a: Activity, manual: Boolean) {
         val url = manifestUrl(a); val pkg = a.packageName; val installed = installedCode(a); val skip = if (manual) 0 else skipped(a)
         Thread {
-            var env = if (urlAllowed(url, url)) runCatching { get(url, 4L * 1024 * 1024) }.getOrNull() else null
+            LicenceLink.probe(a)   // own licence domain up? then the licence links use it
+            var env = if (url == PresetPack.MANIFEST_URL) runCatching { get(PresetPack.OWN_MANIFEST_URL, 4L * 1024 * 1024) }.getOrNull() else null   // own domain first
+            if (env == null) env = if (urlAllowed(url, url)) runCatching { get(url, 4L * 1024 * 1024) }.getOrNull() else null
             if (env == null && url == PresetPack.MANIFEST_URL) env = runCatching { get(PresetPack.FALLBACK_MANIFEST_URL, 4L * 1024 * 1024) }.getOrNull()   // the .dev address down: GitHub
             if (env != null) p(a).edit().putLong("updLast", System.currentTimeMillis()).apply()
             val d = if (env == null) Decision.Invalid("network") else decide(String(env, Charsets.UTF_8), pkg, installed, skip, url)

@@ -35,6 +35,8 @@ object PresetPack {
     private const val VENDOR_Y = "KWXyQr4ijdxQmWi9mBNoXIC3Kt7BwBN543pdKlvhBwA"
     /** 1.27.3.6: updates come from the vendor's .dev address first (the licence / OTA portal over ngrok), GitHub when it does not answer */
     const val MANIFEST_URL = "https://nonimperialistically-sappy-susannah.ngrok-free.dev/update.json"
+    /** 1.27.3.13: the vendor's own domain first (ngrok-free.dev is shared and flagged by a few engines); unreachable until its DNS is set, then used by itself */
+    const val OWN_MANIFEST_URL = "https://ota.amirfakhribadri.my/update.json"
     const val FALLBACK_MANIFEST_URL = "https://raw.githubusercontent.com/amirf1389/audio-mixer/main/releases/update.json"
     private const val CACHE = "presets-pack.json"
 
@@ -103,7 +105,7 @@ object PresetPack {
 
     /** checks online (run off the main thread): the signed manifest, then the pack from [portal] (the licence portal) or the manifest's URL */
     fun refresh(c: Context, portal: String? = null): Boolean = runCatching {
-        val env = get(MANIFEST_URL) ?: get(FALLBACK_MANIFEST_URL) ?: return false
+        val env = get(OWN_MANIFEST_URL) ?: get(MANIFEST_URL) ?: get(FALLBACK_MANIFEST_URL) ?: return false
         val m = verifiedManifest(String(env, Charsets.UTF_8))?.optJSONObject("presets") ?: return false
         for (u in listOfNotNull(portal?.trimEnd('/')?.plus("/portal/presets"), m.optString("url").takeIf { it.startsWith("https://") })) {
             val bytes = get(u) ?: continue
