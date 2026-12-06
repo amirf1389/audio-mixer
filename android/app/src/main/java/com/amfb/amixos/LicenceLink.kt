@@ -13,10 +13,24 @@ object LicenceLink {
     /** the public licence portal the console also uses by default (native/amixos/src/Update.h) */
     /** 1.27.3.6: the ngrok .dev address, the same as the console uses while licence.amirfakhribadri.my waits for its DNS */
     const val DEFAULT_SERVER = "https://nonimperialistically-sappy-susannah.ngrok-free.dev"
-    const val OLD_SERVER = "https://licence.amirfakhribadri.my"
+    const val OLD_SERVER = "https://licence.amirfakhribadri.my"   // the own domain: used by itself once it answers (probe)
     private val PLANS = setOf("basic", "pro", "studio", "master", "ultimate")
 
-    fun server(c: Context): String = Prefs.local(c).getString(KEY, DEFAULT_SERVER)?.takeIf { it.isNotBlank() && it.trimEnd('/') != OLD_SERVER } ?: DEFAULT_SERVER
+    const val AUTO_KEY = "licenceServerAuto"
+    /** a typed address wins; otherwise the own domain once [probe] found it answering, else the ngrok address */
+    fun server(c: Context): String {
+        val auto = Prefs.local(c).getString(AUTO_KEY, null)?.takeIf { it == OLD_SERVER } ?: DEFAULT_SERVER
+        return Prefs.local(c).getString(KEY, null)?.takeIf { it.isNotBlank() && it.trimEnd('/') != OLD_SERVER } ?: auto
+    }
+    /** off the main thread: does https://licence.amirfakhribadri.my answer as the portal? remembered, and undone when it stops answering */
+    fun probe(c: Context) {
+        val up = runCatching {
+            val k = java.net.URL("$OLD_SERVER/api/health").openConnection() as javax.net.ssl.HttpsURLConnection
+            k.connectTimeout = 6000; k.readTimeout = 6000; k.setRequestProperty("User-Agent", "AmF-X1-android")
+            k.inputStream.use { String(it.readBytes(), Charsets.UTF_8).contains("\"ok\":true") }.also { k.disconnect() }
+        }.getOrDefault(false)
+        Prefs.local(c).edit().putString(AUTO_KEY, if (up) OLD_SERVER else DEFAULT_SERVER).apply()
+    }
 
     /** the link, or null when [server] is not an https address (or http on this device) */
     fun url(server: String, machine: String?, edition: String?): String? {

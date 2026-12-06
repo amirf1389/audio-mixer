@@ -68,7 +68,13 @@ class Update : public QObject {
     }
     return t;
   }
-  QString licenseServer() const { return cleanLicenseServer(s_.value("licence/server", QStringLiteral("https://nonimperialistically-sappy-susannah.ngrok-free.dev")).toString()); }   /* 1.27.3.3: the vendor's public portal address, so a customer on any network reaches it; a typed address still wins. Was http://127.0.0.1:4000 (a portal on this computer). */   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
+  QString licenseServer() const { return cleanLicenseServer(s_.value("licence/server", s_.value("licence/autoServer", QString::fromLatin1(kNgrokServer)).toString()).toString()); }
+  // OWN DOMAIN FIRST (1.27.3.13): the shared ngrok-free.dev name is flagged by a few security engines (other people's phishing on the
+  // same free service). At start the console asks https://licence.amirfakhribadri.my/api/health; once that answers as the portal the
+  // licence server switches there by itself (remembered), and back to ngrok if the domain stops answering. A typed address still wins.
+  static constexpr const char* kOwnServer = "https://licence.amirfakhribadri.my";
+  static constexpr const char* kNgrokServer = "https://nonimperialistically-sappy-susannah.ngrok-free.dev";
+  void probeOwnDomain();   /* 1.27.3.3: the vendor's public portal address, so a customer on any network reaches it; a typed address still wins. Was http://127.0.0.1:4000 (a portal on this computer). */   /* the Licence Portal on this computer (LicensePortal.exe, port 4000) unless another is typed: https://licence.amirfakhribadri.my once that address is hosted */ void setLicenseServer(const QString& u);
   QString redeemState() const { return redeem_; }
   QString source() const;
   Q_INVOKABLE void useSource(const QString& which);           // "public" or "local": the signature check is the same for both

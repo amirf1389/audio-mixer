@@ -38,6 +38,7 @@ Update::Update(const QString& currentVersion, QObject* parent) : QObject(parent)
   const QString pending = s_.value("update/installing").toString();
   if (!pending.isEmpty()) { s_.remove("update/installing"); if (compareVersions(current_, pending) >= 0) justUpdated_ = current_; else failed_ = pending; }
   connect(&laterTimer_, &QTimer::timeout, this, [this] { emit changed(); });
+  QTimer::singleShot(3000, this, [this] { probeOwnDomain(); });
   // a console that stays open for days still hears about a new version: the manifest is read again every 6 hours (when "check at start" is on)
   recheck_.setInterval(6 * 3600 * 1000); connect(&recheck_, &QTimer::timeout, this, [this] { if (checkAtStart() && state_ != "checking" && state_ != "downloading") check(); }); recheck_.start();
 }
@@ -374,4 +375,15 @@ void Update::tryAutoInstall() {
   if (!autoInstall() || state_ != "downloaded" || compareVersions(latest_, current_) <= 0) return;
   if (busy_ && busy_()) { QTimer::singleShot(60000, this, [this] { tryAutoInstall(); }); return; }
   installAndRestart();
+}
+
+void Update::probeOwnDomain() {
+  QNetworkRequest req{QUrl(QString::fromLatin1(kOwnServer) + "/api/health")}; req.setTransferTimeout(8000); req.setHeader(QNetworkRequest::UserAgentHeader, "AmF-X1-console");
+  auto* r = net_.get(req);
+  connect(r, &QNetworkReply::finished, this, [this, r] {
+    r->deleteLater();
+    const bool up = r->error() == QNetworkReply::NoError && r->readAll().contains("\"ok\":true");
+    const QString want = QString::fromLatin1(up ? kOwnServer : kNgrokServer);
+    if (s_.value("licence/autoServer").toString() != want) { s_.setValue("licence/autoServer", want); emit changed(); }
+  });
 }
