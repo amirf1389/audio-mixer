@@ -357,11 +357,16 @@ class LocalMixerActivity : FitActivity() {
         val mediaView = scroller("secMedia", mediaBox); val setupView = scroller("secSetup", setupBox); val toolsView = scroller("secTools", toolsBox); body.addView(mediaView); body.addView(toolsView); body.addView(setupView)
         var moreOpen = prefs().getBoolean("secMore", false)
         fun showMore(sec: String) { val open = moreOpen || sec != "faders"; moreRow.visibility = if (open) View.VISIBLE else View.GONE; appRow.visibility = if (open && moreOpen && appRow.childCount > 0) View.VISIBLE else View.GONE; moreKey.on = open; moreKey.text = getString(R.string.lm_sec_more) + (if (open) "  ▴" else "  ▾") }
-        fun show(sec: String) { showMore(sec); faderSection?.visibility = if (sec == "faders") View.VISIBLE else View.GONE; studioView.visibility = if (sec == "studio") View.VISIBLE else View.GONE; mediaView.visibility = if (sec == "media") View.VISIBLE else View.GONE; toolsView.visibility = if (sec == "tools") View.VISIBLE else View.GONE
+        // STUDIO (b23): the player bar (LOAD, MORE, the page keys) leaves the screen so the video gets the room; MORE ▾ and 💧 LIQUID stand beside SETUP
+        val more2 = PadButton(this, getString(R.string.lm_sec_more) + " ▾", cyan, 12f).apply { contentDescription = "sec_more2"; layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) } }
+        moreRow.addView(more2)   // b24: MORE ▾ lives in the key row beside SETUP on every page; LIQUID is a THEME in ⚙ SETTINGS
+        fun show(sec: String) { showMore(sec); secBar.visibility = if (sec == "studio") View.GONE else View.VISIBLE; moreKey.visibility = View.GONE; moreRow.visibility = View.VISIBLE; more2.on = moreOpen; more2.text = getString(R.string.lm_sec_more) + if (moreOpen) " ▴" else " ▾"; faderSection?.visibility = if (sec == "faders") View.VISIBLE else View.GONE; studioView.visibility = if (sec == "studio") View.VISIBLE else View.GONE; mediaView.visibility = if (sec == "media") View.VISIBLE else View.GONE; toolsView.visibility = if (sec == "tools") View.VISIBLE else View.GONE
             setupView.visibility = if (sec == "setup") View.VISIBLE else View.GONE; for ((id, k) in secKeys) k.on = id == sec; prefs().edit().putString("section", sec).apply() }
         for ((id, k) in secKeys) k.setOnClickListener { show(id) }
+        more2.setOnClickListener { moreKey.performClick(); show(prefs().getString("section", "faders") ?: "faders") }
         moreKey.setOnClickListener { moreOpen = !moreOpen; prefs().edit().putBoolean("secMore", moreOpen).apply(); showMore(prefs().getString("section", "faders") ?: "faders") }
         show(prefs().getString("section", "faders").takeIf { it in secKeys } ?: "faders")
+        if (MixerLook.liquid(this)) body.post { MixerLook.glass(body) }
         if (videoDeck >= 0) showVideo(videoDeck)
     }
     /** the phone was turned: the screen is laid out again for the new shape (the sound keeps running, nothing is restarted) */
@@ -756,7 +761,7 @@ class LocalMixerActivity : FitActivity() {
     private var musicPanel: MusicPanel? = null
     // MIXER SETTINGS (b20): wallpaper, fader style, feel. The sheet opens from ⚙ on the page; a change re-draws the page.
     private val pickWall = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) { MixerLook.photoPicked(this, u); applyLook(); render() } }
-    private fun applyLook() { window.decorView.background = MixerLook.wallpaper(this); clearBacks(window.decorView)
+    private fun applyLook() { window.decorView.background = MixerLook.wallpaper(this); clearBacks(window.decorView); if (MixerLook.liquid(this)) body.post { MixerLook.glass(body) }
         if (MixerLook.keepOn(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else if (!(::recBtn.isInitialized && recBtn.on)) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     /** the page's own frames were painted solid: make the wrappers between the window and the strips see-through so the wallpaper shows */
     private fun clearBacks(v: View) { if (v === body) return; if (v is android.view.ViewGroup) { if (v !== window.decorView && (v is android.widget.ScrollView || v is android.widget.FrameLayout || v.id == android.R.id.content)) v.background = null; for (i in 0 until v.childCount) clearBacks(v.getChildAt(i)) } }

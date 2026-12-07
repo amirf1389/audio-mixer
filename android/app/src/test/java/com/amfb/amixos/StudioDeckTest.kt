@@ -39,7 +39,7 @@ class StudioDeckTest {
     }
     @Test fun dragHandleAndStatus() {
         assertEquals(0.0, StudioMap.panelShare(0.1, -100f, 1000), 0.0)       // dragged under 8 %: folded
-        assertEquals(0.6, StudioMap.panelShare(0.4, 900f, 1000), 0.0)
+        assertEquals(0.75, StudioMap.panelShare(0.4, 900f, 1000), 0.0)
         assertEquals(0.5, StudioMap.panelShare(0.4, 100f, 1000), 1e-6)
         assertEquals("48.0 kHz · 2 IN · USB · ≈5.3 ms · 1 XRUN · CPU 12%", StudioMap.status(48000, 2, true, 192, 64, 1, 12.0))
     }
@@ -52,10 +52,10 @@ class StudioDeckTest {
         assertNotNull(find(root, "insert_master_2")); assertNotNull(find(root, "studioStatus")); assertNotNull(find(root, "studioAddress"))
         find(root, "sec_faders")!!.performClick(); assertEquals(View.GONE, sec.visibility)
     }
-    @Test fun theSlimBarLeavesTheFadersTheHeight() {   // 1.27: the bottom bar is about 52 dp upright (was about 80), the web panel starts folded
+    @Test fun theSlimBarLeavesTheFadersTheHeight() {   // 1.27: the bottom bar is about 52 dp upright; b23: the web panel starts open and big (video first)
         val a = Robolectric.buildActivity(LocalMixerActivity::class.java).setup().visible().get(); val root = a.window.decorView; val dm = a.resources.displayMetrics
         root.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)); root.layout(0, 0, dm.widthPixels, dm.heightPixels)
         val bar = root.findViewWithTag<View>("navBar"); assertTrue("bar ${bar.height}", bar.height <= (60 * dm.density).toInt() && bar.height >= (48 * dm.density).toInt())
-        find(root, "sec_studio")!!.performClick(); assertEquals(View.GONE, find(root, "studioWeb")!!.visibility)
+        find(root, "sec_studio")!!.performClick(); assertEquals(View.VISIBLE, find(root, "studioWeb")!!.visibility); assertEquals(View.GONE, root.findViewWithTag<View>("playerBar")!!.let { (it.parent as View).visibility })
     }
 }

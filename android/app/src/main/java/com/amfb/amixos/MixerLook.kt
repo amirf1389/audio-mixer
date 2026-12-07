@@ -32,6 +32,14 @@ object MixerLook {
     fun keepOn(c: Context) = p(c).getBoolean("lookKeepOn", false)
     fun peakHold(c: Context) = p(c).getBoolean("lookPeakHold", true)
     fun dblTap(c: Context) = p(c).getBoolean("lookDblTap", true)
+    // LIQUID MODE (b23): see-through "liquid glass" keys and strips over the wallpaper (a dark wallpaper turns to Midnight so the glass shows)
+    fun liquid(c: Context) = p(c).getBoolean("lookLiquid", false)
+    fun setLiquid(c: Context, on: Boolean) { p(c).edit().putBoolean("lookLiquid", on).apply { if (on && wall(c) == Wall.DARK) putString("lookWall", Wall.MIDNIGHT.name) }.apply() }
+    fun glass(v: android.view.View) {
+        if (v is android.webkit.WebView) return
+        v.background?.let { b -> b.mutate(); if (b !is BitmapDrawable) b.alpha = 150 }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) glass(v.getChildAt(i))
+    }
     fun dim(c: Context) = p(c).getInt("lookDim", 35).coerceIn(0, 80)
 
     /** the wallpaper drawable for the MIX page (a dark veil on top keeps the strips readable) */
@@ -85,6 +93,7 @@ object MixerLook {
         }
         fun toggle(t: String, key: String, def: Boolean) = box.addView(android.widget.Switch(a).apply { text = t; setTextColor(Color.WHITE); textSize = 14f; isChecked = p(a).getBoolean(key, def)
             setPadding(0, px(8), 0, px(8)); contentDescription = key; setOnCheckedChangeListener { _, on -> p(a).edit().putBoolean(key, on).apply(); onChange() } })
+        head("THEME"); chips(listOf("Solid", "Liquid glass"), if (liquid(a)) 1 else 0) { setLiquid(a, it == 1); onChange() }
         head("FADER STYLE"); chips(Fader.values().map { it.title }, fader(a).ordinal) { p(a).edit().putString("lookFader", Fader.values()[it].name).apply(); onChange() }
         head("WALLPAPER"); chips(Wall.values().map { it.title }, wall(a).ordinal) { i -> val wv = Wall.values()[i]
             if (wv == Wall.PHOTO) pickPhoto() else { p(a).edit().putString("lookWall", wv.name).apply(); onChange() } }
