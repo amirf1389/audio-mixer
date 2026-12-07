@@ -63,7 +63,7 @@ object StudioMap {
         return String.format(java.util.Locale.ROOT, "%.1f kHz · %d IN · %s · ≈%.1f ms · %d XRUN · CPU %.0f%%", rate / 1000.0, inputs, if (usb) "USB" else "INTERNAL", ms, xruns, cpuPct)
     }
     /** the drag handle: the web panel's share of the height after a drag, held between folded (0) and 60 % */
-    fun panelShare(start: Double, dyPx: Float, heightPx: Int): Double = if (heightPx <= 0) start else (start + dyPx / heightPx).coerceIn(0.0, 0.6).let { if (it < 0.08) 0.0 else it }
+    fun panelShare(start: Double, dyPx: Float, heightPx: Int): Double = if (heightPx <= 0) start else (start + dyPx / heightPx).coerceIn(0.0, 0.75).let { if (it < 0.08) 0.0 else it }
 }
 
 /** builds the STUDIO section; [host] is the phone mixer that owns the engine */
@@ -112,7 +112,7 @@ class StudioView(private val ctx: Context, private val host: Host) {
         for ((label, prefix) in StudioMap.TILES) tiles.addView(PadButton(ctx, label, ConsoleUi.VIOLET, 11f).apply { contentDescription = "tile_$label"; layoutParams = LinearLayout.LayoutParams(0, px(44f), 1f).apply { setMargins(px(2f), px(4f), px(2f), px(4f)) }
             setOnClickListener { if (prefix.startsWith("https://")) { addr.setText(prefix); wv.loadUrl(prefix) } else { addr.setText(prefix); addr.setSelection(addr.text.length); addr.requestFocus() } } })
         panel.addView(tiles); panel.addView(wv)
-        val share = p.getFloat("studioShare", if (land) 0.42f else 0f).toDouble()   // upright the web panel starts folded: drag the handle to open it
+        val share = p.getFloat("studioShare2", if (land) 0.5f else 0.6f).toDouble()   // b23: the video opens big (60 % upright), the strips fit below; drag the handle to size it
         panel.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, share.toFloat().coerceAtLeast(0.0001f)); if (share <= 0.0) panel.visibility = View.GONE
         root.addView(panel)
         // the DRAG HANDLE: drag to size the web panel, tap to fold / unfold it
@@ -120,13 +120,13 @@ class StudioView(private val ctx: Context, private val host: Host) {
         var startShare = share; var downY = 0f; var moved = false
         handle.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downY = e.rawY; moved = false; startShare = p.getFloat("studioShare", if (land) 0.42f else 0f).toDouble() }
+                MotionEvent.ACTION_DOWN -> { downY = e.rawY; moved = false; startShare = p.getFloat("studioShare2", if (land) 0.5f else 0.6f).toDouble() }
                 MotionEvent.ACTION_MOVE -> { if (Math.abs(e.rawY - downY) > px(6f)) moved = true; if (moved) setShare(panel, StudioMap.panelShare(startShare, e.rawY - downY, root.height)) }
-                MotionEvent.ACTION_UP -> { if (!moved) setShare(panel, if (panel.visibility == View.VISIBLE) 0.0 else 0.42); p.edit().putFloat("studioShare", (panel.layoutParams as LinearLayout.LayoutParams).weight.let { if (panel.visibility == View.GONE) 0f else it }).apply(); v.performClick() }
+                MotionEvent.ACTION_UP -> { if (!moved) setShare(panel, if (panel.visibility == View.VISIBLE) 0.0 else 0.42); p.edit().putFloat("studioShare2", (panel.layoutParams as LinearLayout.LayoutParams).weight.let { if (panel.visibility == View.GONE) 0f else it }).apply(); v.performClick() }
             }; true }
         root.addView(handle)
         // THE STRIPS
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; tag = "studioStrips"; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, (1 - share).toFloat().coerceAtLeast(0.4f)) }
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; tag = "studioStrips"; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, (1 - share).toFloat().coerceAtLeast(0.3f)) }
         for (s in StudioMap.strips) row.addView(strip(s).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (s.id == "master") 1.15f else 1f).apply { setMargins(px(2f), 0, px(2f), 0) } })
         root.addView(row)
         statusView = TextView(ctx).apply { tag = "studioStatus"; setTextColor(Color.parseColor("#C3CCD5")); typeface = Typeface.MONOSPACE; textSize = 11f; gravity = Gravity.CENTER; minHeight = px(28f); text = host.statusLine() }
@@ -159,7 +159,7 @@ class StudioView(private val ctx: Context, private val host: Host) {
     }
     private fun setShare(panel: View, s: Double) {
         if (s <= 0.0) panel.visibility = View.GONE else { panel.visibility = View.VISIBLE; (panel.layoutParams as LinearLayout.LayoutParams).weight = s.toFloat(); panel.requestLayout() }
-        val strips = (panel.parent as? LinearLayout)?.findViewWithTag<View>("studioStrips"); (strips?.layoutParams as? LinearLayout.LayoutParams)?.weight = (1 - s).toFloat().coerceAtLeast(0.4f); strips?.requestLayout()
+        val strips = (panel.parent as? LinearLayout)?.findViewWithTag<View>("studioStrips"); (strips?.layoutParams as? LinearLayout.LayoutParams)?.weight = (1 - s).toFloat().coerceAtLeast(0.25f); strips?.requestLayout()
     }
     private fun askSearch(then: () -> Unit) {
         val e = EditText(ctx).apply { hint = "https://…?q="; setSingleLine() }
