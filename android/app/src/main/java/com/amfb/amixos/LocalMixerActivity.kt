@@ -193,8 +193,8 @@ class LocalMixerActivity : FitActivity() {
         if (savedInstanceState == null) AppUpdater.checkOnStart(this)   // AUTO UPDATES (at most once per 12 h)
         migrate(prefs())   // old saves (2 inputs, the decks on strips 2-9) before anything reads them
         runCatching { Engine.setDirs(filesDir.absolutePath, cacheDir.absolutePath, cacheDir.absolutePath) }
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 20, 20, 16); setBackgroundColor(Color.parseColor("#0B0F15")) }
-        setContentView(Nav.wrap(this, body, Nav.Tab.MIXER))   // the MIXER tab, THIS PHONE mode
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 20, 20, 16); setBackgroundColor(Color.TRANSPARENT) }
+        setContentView(Nav.wrap(this, body, Nav.Tab.MIXER)); applyLook()   // the MIXER tab, THIS PHONE mode
         render(); QuickMaster.listener = quickHook
         ui.post(object : Runnable { override fun run() { showMeters(); loudTick(0.05); ui.postDelayed(this, 50) } })
     }
@@ -241,6 +241,8 @@ class LocalMixerActivity : FitActivity() {
         }
         // AmF X1.apk follows the plan: the MUSIC ▾ selection is on the MIX page from CHANNEL PRO up (PRO, STUDIO, MASTER, ULTIMATE); the Mixer app always has it
         val musicOn = embedded || MusicPlan.allowed(runCatching { org.json.JSONObject(Engine.licenseJson() ?: "").optString("plan") }.getOrNull())
+        appRow.addView(PadButton(this, "⚙ " + getString(R.string.lm_settings), android.graphics.Color.parseColor("#C2C7CF"), 11f).apply { contentDescription = "mixerSettingsKey"
+            layoutParams = LinearLayout.LayoutParams(0, if (land) 96 else 84, 1f).apply { setMargins(0, 0, 8, 0) }; setOnClickListener { openSettings() } })
         if (musicOn) {
                 // MUSIC ▾ (1.27.3.18): FIND MUSIC and SPOTIFY as a selection on this page (service chooser + search + results), not new screens
                 appRow.addView(PadButton(this, "🔍 " + getString(R.string.mf_key) + " ▾", android.graphics.Color.parseColor("#E8B84A"), 11f).apply { contentDescription = "findMusicKey"
@@ -250,7 +252,14 @@ class LocalMixerActivity : FitActivity() {
         status = TextView(this).apply { setTextColor(dim); textSize = 11f; typeface = Typeface.MONOSPACE; setPadding(0, 2, 0, 10) }
         if (land) { setupBox.addView(modeBar); body.setPadding(16, 8, 16, 6); head.removeViewAt(0); head.addView(secBar.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }, 0); head.addView(recBtn); head.addView(startBtn); head.setPadding(0, 0, 0, 8); body.addView(head); setupBox.addView(status) }
         else { body.addView(modeBar); body.setPadding(20, 20, 20, 16); head.addView(recBtn); head.addView(startBtn); body.addView(head); body.addView(status); body.addView(secBar.apply { setPadding(0, 0, 0, 10) }) }
-        body.addView(moreRow); body.addView(appRow)
+        // the MORE app keys were squeezed to a share of the width each (labels cut: "PLAY" → "PLAY", "DEVI…"): now each key is wide enough
+        // for its label and the row scrolls sideways (b21)
+        for (i in 0 until appRow.childCount) (appRow.getChildAt(i).layoutParams as? LinearLayout.LayoutParams)?.let { lp -> if (lp.weight > 0f) { lp.weight = 0f; lp.width = if (land) 230 else 210 } }
+        // the row's height is set here (b22): inside the scroller the keys were cut off at the bottom
+        val appScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; tag = "appScroll"; isFillViewport = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) }
+        appRow.minimumHeight = (if (land) 96 else 84) + 10
+        body.addView(moreRow); appScroll.addView(appRow, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, (if (land) 96 else 84) + 10)); body.addView(appScroll)
         if (musicOn) musicPanel = MusicPanel(this) { refreshMini() }.also { body.addView(it.view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 10) }) }
         showStatus()
         // ---- INPUT / OUTPUT: two keys that open the device lists, and MONO / STEREO
@@ -745,6 +754,13 @@ class LocalMixerActivity : FitActivity() {
         faders[-1]?.apply { val m = maxOf(p.getOrElse(STRIPS) { 0f }, p.getOrElse(STRIPS + 1) { 0f }); level = lvl(m); clip = m >= 1f }
     }
     private var musicPanel: MusicPanel? = null
+    // MIXER SETTINGS (b20): wallpaper, fader style, feel. The sheet opens from ⚙ on the page; a change re-draws the page.
+    private val pickWall = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) { MixerLook.photoPicked(this, u); applyLook(); render() } }
+    private fun applyLook() { window.decorView.background = MixerLook.wallpaper(this); clearBacks(window.decorView)
+        if (MixerLook.keepOn(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else if (!(::recBtn.isInitialized && recBtn.on)) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    /** the page's own frames were painted solid: make the wrappers between the window and the strips see-through so the wallpaper shows */
+    private fun clearBacks(v: View) { if (v === body) return; if (v is android.view.ViewGroup) { if (v !== window.decorView && (v is android.widget.ScrollView || v is android.widget.FrameLayout || v.id == android.R.id.content)) v.background = null; for (i in 0 until v.childCount) clearBacks(v.getChildAt(i)) } }
+    private fun openSettings() = MixerLook.show(this, { applyLook(); render() }, { pickWall.launch(arrayOf("image/*")) })
     private fun refreshMini() { val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     override fun onResume() { super.onResume(); autoMonitor(); val e = StreamPlayerActivity.lastEmbed(this); if (e != null && miniWeb != null && miniUrl != e.url) closeMini(); miniUrl = e?.url; showMini() }
     private var miniUrl: String? = null

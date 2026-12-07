@@ -92,14 +92,21 @@ class StudioView(private val ctx: Context, private val host: Host) {
             minHeight = px(44f); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         val wv = WebView(ctx).apply { tag = "studioWebView"; settings.javaScriptEnabled = true; settings.mediaPlaybackRequiresUserGesture = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false
             webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(view: WebView, req: android.webkit.WebResourceRequest): Boolean = !StudioMap.allowed(req.url.toString()) }   // web pages only: no file:, intent: or app links
-            setBackgroundColor(Color.parseColor("#0E1216")); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }
+            setBackgroundColor(Color.parseColor("#0E1216")); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            // FULL VIDEO (b22): the site's own fullscreen button (YouTube's ⛶) now works: the video fills the whole screen, upright too
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onShowCustomView(v: View, cb: CustomViewCallback) { showFull(v, cb) }
+                override fun onHideCustomView() { hideFull() } } }
         web = wv
         fun go(text: String) {
             val url = StudioMap.target(text, p.getString("studioSearch", "").orEmpty())
             if (url == null) askSearch { go(text) } else wv.loadUrl(url)
         }
         addr.setOnEditorActionListener { v, _, _ -> go(v.text.toString()); true }
-        bar.addView(addr); bar.addView(PadButton(ctx, ctx.getString(R.string.st_go), ConsoleUi.GREEN, 12f).apply { layoutParams = LinearLayout.LayoutParams(px(64f), px(44f)); setOnClickListener { go(addr.text.toString()) } })
+        bar.addView(addr)
+        bar.addView(PadButton(ctx, "⛶", ConsoleUi.AMBER, 16f).apply { contentDescription = "studioFull"; layoutParams = LinearLayout.LayoutParams(px(52f), px(44f)).apply { setMargins(0, 0, px(4f), 0) }
+            setOnClickListener { fullVideo() } })
+        bar.addView(PadButton(ctx, ctx.getString(R.string.st_go), ConsoleUi.GREEN, 12f).apply { layoutParams = LinearLayout.LayoutParams(px(64f), px(44f)); setOnClickListener { go(addr.text.toString()) } })
         panel.addView(bar)
         val tiles = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         for ((label, prefix) in StudioMap.TILES) tiles.addView(PadButton(ctx, label, ConsoleUi.VIOLET, 11f).apply { contentDescription = "tile_$label"; layoutParams = LinearLayout.LayoutParams(0, px(44f), 1f).apply { setMargins(px(2f), px(4f), px(2f), px(4f)) }
@@ -128,6 +135,28 @@ class StudioView(private val ctx: Context, private val host: Host) {
     }
     /** YOUTUBE (WEB PANEL): the web panel unfolds on youtube.com (live only, the BROWSER fader is its volume) */
     fun openYoutube(root: View) { val panel = root.findViewWithTag<View>("studioWeb") ?: return; if (panel.visibility != View.VISIBLE) setShare(panel, 0.42); web?.loadUrl(FaderSources.YOUTUBE_URL) }
+    private var fullView: View? = null; private var fullCb: android.webkit.WebChromeClient.CustomViewCallback? = null
+    /** ⛶: ask the page's video for fullscreen (the site then hands it to onShowCustomView); if the page has none, the web panel takes the page */
+    private fun fullVideo() {
+        val w = web ?: return
+        w.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return 0;var f=v.requestFullscreen||v.webkitEnterFullscreen||v.webkitRequestFullscreen;if(f){f.call(v);return 1}return 0})()") { r ->
+            w.postDelayed({ if (fullView == null) (w.parent as? View)?.let { setShare(it, if (r == "1") 0.95 else 0.95) } }, 600) }
+    }
+    private fun showFull(v: View, cb: android.webkit.WebChromeClient.CustomViewCallback) {
+        val a = ctx as? android.app.Activity ?: run { cb.onCustomViewHidden(); return }
+        hideFull(); fullView = v; fullCb = cb
+        val box = android.widget.FrameLayout(a).apply { tag = "studioFullBox"; setBackgroundColor(Color.BLACK)
+            addView(v, android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+            addView(PadButton(a, "✕", ConsoleUi.AMBER, 16f).apply { contentDescription = "studioFullClose"; setOnClickListener { web?.evaluateJavascript("document.exitFullscreen&&document.exitFullscreen()", null); hideFull() } },
+                android.widget.FrameLayout.LayoutParams(px(56f), px(56f), Gravity.TOP or Gravity.END).apply { setMargins(0, px(24f), px(12f), 0) }) }
+        (a.window.decorView as android.view.ViewGroup).addView(box, android.view.ViewGroup.LayoutParams(-1, -1))
+        androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+    private fun hideFull() {
+        val a = ctx as? android.app.Activity ?: return; val v = fullView ?: return
+        (a.window.decorView as android.view.ViewGroup).findViewWithTag<View>("studioFullBox")?.let { (it.parent as android.view.ViewGroup).removeView(it) }
+        (v.parent as? android.view.ViewGroup)?.removeView(v); fullView = null; fullCb?.onCustomViewHidden(); fullCb = null
+    }
     private fun setShare(panel: View, s: Double) {
         if (s <= 0.0) panel.visibility = View.GONE else { panel.visibility = View.VISIBLE; (panel.layoutParams as LinearLayout.LayoutParams).weight = s.toFloat(); panel.requestLayout() }
         val strips = (panel.parent as? LinearLayout)?.findViewWithTag<View>("studioStrips"); (strips?.layoutParams as? LinearLayout.LayoutParams)?.weight = (1 - s).toFloat().coerceAtLeast(0.4f); strips?.requestLayout()
