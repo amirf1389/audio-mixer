@@ -418,6 +418,48 @@ class LocalMixerActivity : FitActivity() {
             FaderSources.Source(FaderSources.kindOf(d.type), d.id, (d.productName?.toString()?.takeIf { it.isNotBlank() } ?: DevicesActivity.typeName(d.type)), d.sampleRates.maxOrNull() ?: 0, d.channelCounts.maxOrNull() ?: 0) }
     }
     /** SOURCE: what feeds the strip [ch]; permissions are asked for here, a refusal is said in plain words */
+    /** CHANNEL PAGE (b25): a tap on a channel's name. IN / OUT (the source, the phone's input and output), CHANNEL (pan, EQ, FX, mute,
+     *  solo) and PAGES (the other sections and the settings), with the channel's live level on top */
+    private fun channelPage(ch: Int) {
+        val d = resources.displayMetrics.density; fun px(v: Int) = (v * d).toInt()
+        val color = ConsoleUi.palette[(ch + 1) % ConsoleUi.palette.size]
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(8), px(16), px(8)) }
+        val lvl = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#C2C7CF")); typeface = Typeface.MONOSPACE; contentDescription = "chPageLevel" }
+        box.addView(lvl)
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(color) }
+        box.addView(bar, LinearLayout.LayoutParams(-1, px(10)).apply { setMargins(0, px(4), 0, px(8)) })
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; box.addView(tabs)
+        val panes = listOf("io", "ch", "pg").associateWith { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(8), 0, 0) } }
+        panes.values.forEach { box.addView(it) }
+        var dlg: AlertDialog? = null
+        fun key(t: String, c: Int, go: () -> Unit) = PadButton(this, t, c, 13f).apply { layoutParams = LinearLayout.LayoutParams(-1, px(52)).apply { setMargins(0, px(3), 0, px(3)) }; setOnClickListener { go() } }
+        fun head(t: String) = TextView(this).apply { text = t; textSize = 11f; setTextColor(Color.parseColor("#F6C453")); setPadding(0, px(10), 0, px(2)); letterSpacing = 0.08f }
+        val io = panes.getValue("io")
+        io.addView(head("INPUT")); io.addView(key("🎤 SOURCE · " + infoText(ch, -120.0).substringBefore(" · "), ConsoleUi.GREEN) { dlg?.dismiss(); pickSource(ch) })
+        io.addView(key("🔌 PHONE INPUT · " + deviceName(Prefs.localInDevice(this), false), cyan) { dlg?.dismiss(); pickDevice(false) })
+        io.addView(head("OUTPUT")); io.addView(key("🔊 PHONE OUTPUT · " + deviceName(Prefs.localOutDevice(this), true), cyan) { dlg?.dismiss(); pickDevice(true) })
+        val c = panes.getValue("ch"); val p = prefs()
+        c.addView(head("PAN")); c.addView(android.widget.SeekBar(this).apply { max = 200; progress = ((p.getFloat("pan$ch", 0f) + 1f) * 100).toInt(); contentDescription = "chPagePan"
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, u: Boolean) { if (!u) return; val f = v / 100f - 1f; p.edit().putFloat("pan$ch", f).apply(); engine?.setPan(ch, f.toDouble()) }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}; override fun onStopTrackingTouch(sb: android.widget.SeekBar?) { render() } }) })
+        c.addView(head("TONE & EFFECTS")); c.addView(key("EQ · " + eqLabel(ch), ConsoleUi.GREEN) { dlg?.dismiss(); showEq(ch) }); c.addView(key("FX RACK · " + fxLabel(ch), ConsoleUi.VIOLET) { dlg?.dismiss(); showRack(ch) })
+        c.addView(head("CHANNEL")); c.addView(key(getString(R.string.lm_mute) + if (p.getBoolean("mute$ch", false)) " · ON" else "", ConsoleUi.RED) { val v = !p.getBoolean("mute$ch", false); p.edit().putBoolean("mute$ch", v).apply(); applyLevel(engine, ch); dlg?.dismiss(); render() })
+        val pg = panes.getValue("pg")
+        for ((id, label) in listOf("faders" to "🎚 FADERS", "studio" to "🎬 STUDIO", "media" to "🎵 MEDIA", "tools" to "🛠 TOOLS", "setup" to "⚙ SETUP"))
+            pg.addView(key(label, cyan) { dlg?.dismiss(); findDesc(body, "sec_$id")?.performClick() })
+        pg.addView(key("🎨 MIXER SETTINGS", Color.parseColor("#C2C7CF")) { dlg?.dismiss(); openSettings() })
+        val tabKeys = mutableListOf<PadButton>()
+        fun showPane(k: String) { panes.forEach { (id, v) -> v.visibility = if (id == k) View.VISIBLE else View.GONE }; tabKeys.forEachIndexed { i, t -> t.on = listOf("io", "ch", "pg")[i] == k } }
+        for ((k, t) in listOf("io" to "IN / OUT", "ch" to "CHANNEL", "pg" to "PAGES")) tabs.addView(PadButton(this, t, cyan, 12f).apply { contentDescription = "chTab_$k"; layoutParams = LinearLayout.LayoutParams(0, px(46), 1f).apply { setMargins(px(2), 0, px(2), 0) }; setOnClickListener { showPane(k) } }.also { tabKeys.add(it) })
+        showPane("io")
+        val tick = object : Runnable { override fun run() { val pk = loop?.lastPeaks?.getOrElse(ch) { 0f } ?: 0f; val db = if (pk > 1e-6f) 20 * Math.log10(pk.toDouble()) else -120.0
+            lvl.text = (if (loop == null) "ENGINE STOPPED · press START  ·  " else "") + (if (db <= -100) "-∞" else String.format(java.util.Locale.ROOT, "%.1f", db)) + " dBFS"
+            bar.progress = (((db + 60) / 60) * 1000).toInt().coerceIn(0, 1000); ui.postDelayed(this, 80) } }
+        dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(getString(R.string.lm_channel, ch + 1, "").trim())
+            .setView(android.widget.ScrollView(this).apply { addView(box) }).setPositiveButton("DONE", null).setOnDismissListener { ui.removeCallbacks(tick) }.show()
+        ui.post(tick)
+    }
+    private fun findDesc(v: View, d: String): View? { if (v.contentDescription == d) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findDesc(v.getChildAt(i), d)?.let { return it }; return null }
     private fun pickSource(ch: Int) {
         val list = FaderSources.choices(ch, if (ch >= 100) emptyList() else inputSources())
         AlertDialog.Builder(this).setTitle(R.string.lm_source).setItems(list.map { FaderSources.icon(it.kind) + "  " + it.name }.toTypedArray()) { _, w ->
@@ -488,7 +530,8 @@ class LocalMixerActivity : FitActivity() {
         val p = prefs(); val master = s < 0; val two = inChannels() == 2 && s in 0..1
         val color = if (master) accent else ConsoleUi.palette[(s + 1) % ConsoleUi.palette.size]
         val col = ConsoleUi.strip(this, color, 0, master).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (master) 1.15f else 1f).apply { setMargins(4, 0, 4, 0) } }
-        col.addView(TextView(this).apply { text = if (master) getString(R.string.lm_master) else getString(R.string.lm_channel, s + 1, if (two) (if (s == 0) "L" else "R") else "").trim(); setTextColor(if (master) accent else Color.WHITE); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER })
+        col.addView(TextView(this).apply { text = if (master) getString(R.string.lm_master) else getString(R.string.lm_channel, s + 1, if (two) (if (s == 0) "L" else "R") else "").trim() + if (master) "" else "  ⋯"; setTextColor(if (master) accent else Color.WHITE); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+            if (!master) { contentDescription = "chPage_$s"; minHeight = 72; setOnClickListener { channelPage(s) } } })
         if (master) { if (!land) col.addView(TextView(this).apply { text = getString(R.string.lm_sub_master); setTextColor(dim); textSize = 9f; letterSpacing = 0.1f; gravity = Gravity.CENTER; setPadding(0, 0, 0, 8) }) }
         else col.addView(infoHeader(s))   // 1.27: the INFO header (source, format, level) takes the place of the old sub-title
         fun full(v: View, h: Int = keyH()) = v.apply { if (v is android.widget.TextView) key(v); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h).apply { setMargins(6, 4, 6, 4) } }
