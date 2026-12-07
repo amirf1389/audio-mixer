@@ -52,20 +52,47 @@ class FaderView(ctx: Context, private val accent: Int = 0xFFFFB590.toInt()) : Vi
         trackRect.set(tx - 12, pad, tx + 12, height - pad); c.drawRoundRect(trackRect, 12f, 12f, track)
         for (db in listOf(10.0, 5.0, 0.0, -5.0, -10.0, -20.0, -30.0, -40.0, -60.0, -120.0)) {
             val y = yOf((DaemonClient.dbToPos(db) * 1000).toInt()); c.drawLine(tx - 30, y, tx - 16, y, tick)
-            if (db == 10.0 || db == 0.0 || db == -10.0 || db == -20.0 || db == -40.0 || db == -120.0) c.drawText(if (db <= -120) "∞" else (if (db > 0) "+" else "") + db.toInt(), tx - 34, y + 9, text)
+            if ((db == 10.0 || db == 0.0 || db == -10.0 || db == -20.0 || db == -40.0 || db == -120.0) && kotlin.math.abs(y - yOf(progress)) > capH / 2 + 6) c.drawText(if (db <= -120) "∞" else (if (db > 0) "+" else "") + db.toInt(), tx - 34, y + 9, text)
         }
         // the meter: an LED ladder, 0..1000 of the meter range, green / amber / red by height
         meterRect.set(mx - 3, pad - 3, mx + mw + 3, height - pad + 3); c.drawRoundRect(meterRect, 5f, 5f, track)
         val top = pad + (1 - level / 1000f) * (height - 2 * pad); val seg = 9f; var yy = height - pad
         while (yy - seg + 2 >= pad) { if (yy <= top) break; c.drawRect(mx, maxOf(top, yy - seg + 2), mx + mw, yy, meter); yy -= seg }
-        if (System.currentTimeMillis() - holdAt > 1500) hold = maxOf(level, hold - 8)
+        if (!peakOn) hold = 0 else if (System.currentTimeMillis() - holdAt > 1500) hold = maxOf(level, hold - 8)
         val hy = pad + (1 - hold / 1000f) * (height - 2 * pad); if (hold > 0) c.drawRect(mx, hy - 2, mx + mw, hy + 2, holdP)
         clipP.color = if (clip || clipLatched) 0xFFEF4444.toInt() else 0xFF3A1D1D.toInt(); c.drawRoundRect(mx - 3, pad - 22, mx + mw + 3, pad - 8, 4f, 4f, clipP)
-        // the cap
-        val y = yOf(progress); val r = capRect.apply { set(tx - w * 0.34f, y - capH / 2, tx + w * 0.34f, y + capH / 2) }
-        cap.color = 0xFF42474E.toInt(); c.drawRoundRect(r, 14f, 14f, cap); cap.color = 0xFF3B4658.toInt(); topRect.set(r.left, r.top, r.right, r.top + capH / 3); c.drawRoundRect(topRect, 14f, 14f, cap)
-        cap.color = 0xFF272A2F.toInt(); for (k in listOf(-0.28f, 0.28f)) c.drawRect(r.left + 10, y + capH * k - 1.5f, r.right - 10, y + capH * k + 1.5f, cap)   // grip lines
-        line.color = accent; c.drawLine(r.left + 6, y, r.right - 6, y, line)
+        drawCap(c, w, tx)
+    }
+    // FADER REDESIGN (b20): the style comes from MIXER SETTINGS. A lit fill below the cap in the strip's colour, a machined cap with a
+    // shadow and a centre line, and a dB bubble beside the cap while it is held.
+    private val style = MixerLook.fader(ctx); private val peakOn = MixerLook.peakHold(ctx); private val dbl = MixerLook.dblTap(ctx); private val buzz = MixerLook.haptic(ctx)
+    private var held = false
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val bubble = Paint(Paint.ANTI_ALIAS_FLAG); private val bubbleT = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+    private fun drawCap(c: Canvas, w: Float, tx: Float) {
+        val y = yOf(progress)
+        // the lit part of the track: from the bottom up to the cap
+        fill.shader = LinearGradient(0f, height - pad, 0f, y, intArrayOf((accent and 0x00FFFFFF) or 0x30000000, (accent and 0x00FFFFFF) or (if (style == MixerLook.Fader.NEON) -0x1000000 else -0x56000000)), null, Shader.TileMode.CLAMP)
+        c.drawRoundRect(tx - 6, y, tx + 6, height - pad, 6f, 6f, fill)
+        val r = capRect.apply { set(tx - w * 0.34f, y - capH / 2, tx + w * 0.34f, y + capH / 2) }
+        c.drawRoundRect(r.left + 4, r.top + 8, r.right + 4, r.bottom + 8, 14f, 14f, shadow)
+        val (top, mid, bot) = when (style) {
+            MixerLook.Fader.CLASSIC -> Triple(0xFF3B4658.toInt(), 0xFF42474E.toInt(), 0xFF2A2E34.toInt())
+            MixerLook.Fader.STUDIO -> Triple(0xFFF1F3F6.toInt(), 0xFFB9BFC8.toInt(), 0xFF7D848F.toInt())
+            MixerLook.Fader.NEON -> Triple(0xFF1B1F2A.toInt(), 0xFF10131A.toInt(), 0xFF0A0C12.toInt())
+            MixerLook.Fader.WOOD -> Triple(0xFFB07A45.toInt(), 0xFF8A5A2E.toInt(), 0xFF5E3B1B.toInt())
+        }
+        cap.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(top, mid, bot), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, 14f, 14f, cap); cap.shader = null
+        if (style == MixerLook.Fader.NEON) { line.strokeWidth = 3f; line.style = Paint.Style.STROKE; line.color = accent; c.drawRoundRect(r, 14f, 14f, line); line.style = Paint.Style.FILL }
+        cap.color = if (style == MixerLook.Fader.STUDIO) 0x33000000 else 0x55000000
+        for (k in listOf(-0.32f, -0.18f, 0.18f, 0.32f)) c.drawRect(r.left + 12, y + capH * k - 1f, r.right - 12, y + capH * k + 1f, cap)   // grip lines
+        line.strokeWidth = 7f; line.color = if (style == MixerLook.Fader.STUDIO) 0xFF111111.toInt() else accent; c.drawLine(r.left + 6, y, r.right - 6, y, line)
+        if (held) {   // the dB bubble
+            val db = DaemonClient.posToDb(progress / 1000.0); val t = if (db <= -100) "-∞" else String.format(java.util.Locale.ROOT, "%+.1f", db)
+            bubbleT.textSize = (w * 0.16f).coerceIn(20f, 30f); val bw = bubbleT.measureText(t) + 20; val by = (y - capH / 2 - 14).coerceAtLeast(bubbleT.textSize + 8)
+            bubble.color = accent or -0x1000000; c.drawRoundRect(tx - bw / 2, by - bubbleT.textSize - 4, tx + bw / 2, by + 6, 10f, 10f, bubble); c.drawText(t, tx, by, bubbleT)
+        }
     }
     companion object {
         /** -3 dBFS and 0 dBFS on the meter's 0..1000 scale (linear dB from the -60 dB floor up to 0 dBFS at the top) */
@@ -77,10 +104,10 @@ class FaderView(ctx: Context, private val accent: Int = 0xFFFFB590.toInt()) : Vi
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { if (e.x >= width * 0.68f && clipLatched) { clearClip(); return true }   // a tap on the meter clears the clip lamp
-                parent?.requestDisallowInterceptTouchEvent(true); downY = e.y; downP = progress; onTouchState?.invoke(true)
-                val now = System.currentTimeMillis(); if (now - lastTap < 300) { progress = 750; onMove?.invoke(progress) }; lastTap = now }
-            MotionEvent.ACTION_MOVE -> { val p = downP + ((downY - e.y) / (height - 2 * pad) * 1000).toInt(); if (p.coerceIn(0, 1000) != progress) { progress = p; onMove?.invoke(progress) } }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> onTouchState?.invoke(false)
+                parent?.requestDisallowInterceptTouchEvent(true); downY = e.y; downP = progress; held = true; onTouchState?.invoke(true)
+                val now = System.currentTimeMillis(); if (dbl && now - lastTap < 300) { progress = 750; onMove?.invoke(progress) }; lastTap = now }
+            MotionEvent.ACTION_MOVE -> { val p = downP + ((downY - e.y) / (height - 2 * pad) * 1000).toInt(); if (p.coerceIn(0, 1000) != progress) { val was = progress; progress = p; if (buzz && (was - 750) * (progress - 750) <= 0 && was != progress) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); onMove?.invoke(progress) } }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { held = false; invalidate(); onTouchState?.invoke(false) }
         }
         return true
     }
